@@ -1662,6 +1662,7 @@ html.sheet-open .toast {
 .sheet-root {
   position: fixed;
   inset: 0;
+  bottom: var(--keyboard-inset, 0px);
   z-index: 100;
 }
 .sheet-root[hidden] {
@@ -1687,7 +1688,7 @@ html.sheet-open .toast {
   display: flex;
   flex-direction: column;
   max-height: 84vh;
-  max-height: 84dvh;
+  max-height: min(84dvh, calc(100% - 12px));
   padding-bottom: var(--safe-bottom);
   border-radius: 22px 22px 0 0;
   background: var(--surface);
@@ -2002,6 +2003,10 @@ html.sheet-open .toast {
   color: var(--ink);
   font: 12px/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   resize: vertical;
+}
+.backup-textarea:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px var(--accent-soft);
 }
 .backup-import-btn {
   width: 100%;
@@ -3353,7 +3358,7 @@ html[data-theme] .sheet-body {
     top: 50%;
     bottom: auto;
     width: min(560px, calc(100vw - 48px));
-    max-height: min(76vh, 680px);
+    max-height: min(76vh, 680px, calc(100% - 32px));
     padding-bottom: 0;
     border: 1px solid var(--line);
     border-radius: var(--dsw-radius-panel);
@@ -3640,6 +3645,11 @@ mark.user-hl:focus-visible {
   border-radius: 12px;
   background: var(--surface-2);
   flex: 0 0 auto;
+  transition: border-color .15s ease, box-shadow .15s ease;
+}
+.search-box:focus-within {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
 }
 .search-box-icon {
   display: inline-flex;
@@ -3667,6 +3677,13 @@ mark.user-hl:focus-visible {
 .search-input::placeholder {
   color: var(--ink-muted);
   opacity: .8;
+}
+.search-input::-webkit-search-decoration,
+.search-input::-webkit-search-cancel-button,
+.search-input::-webkit-search-results-button,
+.search-input::-webkit-search-results-decoration {
+  -webkit-appearance: none;
+  appearance: none;
 }
 .search-body {
   padding-top: 8px;
@@ -3916,4 +3933,14 @@ html[data-ios-theme] .shelf-search-btn {
 }
 html[data-ios-theme] .shelf-search-btn:active {
   background: var(--ios-fill);
+}
+
+/* 输入类控件由容器提供聚焦样式，避免全局 :focus-visible 在文本框上叠出方框描边 */
+html[data-theme] input:focus-visible,
+html[data-theme] textarea:focus-visible,
+html[data-theme] select:focus-visible,
+input:focus-visible,
+textarea:focus-visible,
+select:focus-visible {
+  outline: none;
 }

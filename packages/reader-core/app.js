@@ -1605,16 +1605,19 @@ function searchSheetHtml() {
 function openSearchSheet() {
   searchQuery = '';
   showSheet('search', searchSheetHtml());
+  const input = document.getElementById('search-input');
+  if (input) {
+    input.value = searchQuery;
+    input.addEventListener('input', function () { onSearchInput(input.value); });
+    // 在点击事件里同步聚焦，iOS WKWebView 下键盘才会稳定弹出
+    input.focus();
+  }
+  ensureSearchIndex();
+  updateSearchView();
   requestAnimationFrame(function () {
     if (sheetKind !== 'search') return;
-    const input = document.getElementById('search-input');
-    if (input) {
-      input.value = searchQuery;
-      input.addEventListener('input', function () { onSearchInput(input.value); });
-      input.focus();
-    }
-    ensureSearchIndex();
-    updateSearchView();
+    const current = document.getElementById('search-input');
+    if (current && document.activeElement !== current) current.focus();
   });
 }
 
@@ -1909,9 +1912,11 @@ function openNoteSheet(selection, annotationId, returnTo) {
   hideSelectionBar();
   clearNativeSelection();
   showSheet('note', noteSheetHtml(quote, note, locationLabel, !!existing));
+  const ta = document.getElementById('note-text');
+  if (ta) ta.focus();
   requestAnimationFrame(function () {
-    const ta = document.getElementById('note-text');
-    if (ta) ta.focus();
+    const current = document.getElementById('note-text');
+    if (current && document.activeElement !== current) current.focus();
   });
 }
 
@@ -2779,6 +2784,20 @@ document.addEventListener('selectionchange', onSelectionChange);
 window.addEventListener('hashchange', onRoute);
 window.addEventListener('scroll', onScroll, { passive: true });
 window.addEventListener('resize', onResize, { passive: true });
+
+// 软键盘弹出时缩小固定定位抽屉的可视区域，让搜索框与结果停在键盘上方
+function syncKeyboardInset() {
+  const vv = window.visualViewport;
+  const inset = vv ? Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop)) : 0;
+  document.documentElement.style.setProperty('--keyboard-inset', inset + 'px');
+}
+syncKeyboardInset();
+if (window.visualViewport) {
+  window.visualViewport.addEventListener('resize', syncKeyboardInset);
+  window.visualViewport.addEventListener('scroll', syncKeyboardInset);
+}
+window.addEventListener('resize', syncKeyboardInset, { passive: true });
+window.addEventListener('orientationchange', syncKeyboardInset, { passive: true });
 window.addEventListener('pagehide', function () { flushReader(); });
 document.addEventListener('visibilitychange', function () {
   if (document.visibilityState === 'hidden') {

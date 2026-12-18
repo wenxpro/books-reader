@@ -40,6 +40,20 @@ test('theme-ios.css 是唯一外观源：覆盖 light / white / dark 且不依�
   assert.doesNotMatch(css, /同步一份|sync-theme/, '主题注释不应再提到跨仓库同步')
 })
 
+test('搜索框焦点落在圆角容器上，输入框不叠全局 focus-visible 方框且在点击事件内同步聚焦', () => {
+  const css = read('style.css')
+  assert.match(css, /\.search-box:focus-within\s*\{[^}]*border-color:\s*var\(--accent\)/)
+  assert.match(css, /\.search-box:focus-within\s*\{[^}]*box-shadow:/)
+  assert.match(css, /html\[data-theme\] input:focus-visible[\s\S]*?outline:\s*none/)
+  assert.match(css, /\.sheet-root\s*\{[^}]*bottom:\s*var\(--keyboard-inset, 0px\)/)
+  const app = read('app.js')
+  const block = app.slice(app.indexOf('function openSearchSheet()'), app.indexOf('function ensureSearchIndex()'))
+  const focusAt = block.indexOf('input.focus()')
+  assert.ok(focusAt >= 0, 'openSearchSheet 应聚焦搜索输入框')
+  assert.ok(focusAt < block.indexOf('requestAnimationFrame'), '搜索输入框应在 rAF 前同步聚焦（iOS 键盘）')
+  assert.match(app, /visualViewport\.addEventListener\('resize', syncKeyboardInset\)/)
+})
+
 test('DSH 嵌入布局只放在 host/dsh-base.css 与 host/dsh-final.css，并由 data-dsh-embed 限定', () => {
   for (const file of ['host/dsh-base.css', 'host/dsh-final.css']) {
     const css = read(file)
