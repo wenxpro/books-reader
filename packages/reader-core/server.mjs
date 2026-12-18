@@ -14,8 +14,8 @@ import os from 'node:os'
 import { fileURLToPath } from 'node:url'
 
 import {
-  CONTENT_MANIFEST_CANDIDATES, CONTENT_MANIFEST_URL, CONTENT_RELATIONS_URL,
-  buildContentAllowList, isSafeContentPath, relationsPathForManifest, validateLibrary,
+  CONTENT_MANIFEST_CANDIDATES, CONTENT_MANIFEST_URL, CONTENT_RELATIONS_URL, CONTENT_SEARCH_INDEX_URL,
+  buildContentAllowList, isSafeContentPath, relationsPathForManifest, searchIndexPathForManifest, validateLibrary,
 } from '@wenxpro/books-reader-host-contract'
 
 const HERE = path.dirname(fileURLToPath(import.meta.url))
@@ -116,6 +116,10 @@ async function contentState() {
     manifest,
     allow: buildContentAllowList(manifest, found.candidate),
     relationsFile: relationsRel ? path.join(CONTENT, ...relationsRel.split('/')) : null,
+    searchIndexFile: (() => {
+      const rel = searchIndexPathForManifest(found.candidate)
+      return rel ? path.join(CONTENT, ...rel.split('/')) : null
+    })(),
   }
   return state
 }
@@ -194,9 +198,11 @@ const server = http.createServer(async (req, res) => {
     const rel = pathname.slice(1)
     if (rel === 'reader/index.html' || rel.startsWith('reader/')) {
       const assetRel = rel === 'reader/index.html' ? 'index.html' : rel.slice('reader/'.length)
-      if (assetRel === CONTENT_MANIFEST_URL || assetRel === CONTENT_RELATIONS_URL) {
+      if (assetRel === CONTENT_MANIFEST_URL || assetRel === CONTENT_RELATIONS_URL || assetRel === CONTENT_SEARCH_INDEX_URL) {
         const cs = await contentState()
-        const target = assetRel === CONTENT_MANIFEST_URL ? cs.file : cs.relationsFile
+        const target = assetRel === CONTENT_MANIFEST_URL
+          ? cs.file
+          : assetRel === CONTENT_RELATIONS_URL ? cs.relationsFile : cs.searchIndexFile
         if (!target) { sendText(res, 404, 'Not Found'); return }
         try {
           const st = await stat(target)

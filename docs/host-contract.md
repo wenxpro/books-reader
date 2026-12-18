@@ -13,12 +13,13 @@
 | `STATUS_ENTRY` | `/books-reader/__dsh/status` |
 | `CONTENT_MANIFEST_URL` | `data/library.json`（相对阅读器文档，即请求 `/books-reader/reader/data/library.json`） |
 | `CONTENT_RELATIONS_URL` | `data/relations.json` |
+| `CONTENT_SEARCH_INDEX_URL` | `data/search-index.json`（全文搜索索引，由 `build-data` 生成） |
 
 ## 2. 外部内容目录布局
 
 - 内容目录根（`booksDir`）的布局、清单校验与书稿格式见本文 §2 与 [`docs/content-authoring.md`](content-authoring.md)：
-  - 新布局：`<booksDir>/data/library.json`、`data/relations.json`、`<书目录>/<版本目录>/NNN-*.md`、`<书目录>/README.md` 等书页链接；
-  - 旧布局（兼容）：`reader/data/library.json`、`reader/data/relations.json` 与书稿目录。
+  - 新布局：`<booksDir>/data/library.json`、`data/relations.json`、`data/search-index.json`、`<书目录>/<版本目录>/NNN-*.md`、`<书目录>/README.md` 等书页链接；
+  - 旧布局（兼容）：`reader/data/library.json`、`reader/data/relations.json`、`reader/data/search-index.json` 与书稿目录。
 - 服务端优先采用 `data/library.json`；两者的 `file` / `plainFile` 仍相对阅读器文档，以 `../` 开头，例如 `../红楼梦/脂评汇本/001-卷首.md` → 内容路径 `红楼梦/脂评汇本/001-卷首.md`。
 - `data/library.json` / `data/relations.json` 由 `packages/reader-core/tools/build-data.mjs --root <内容目录>` 生成；`packages/reader-core/server.mjs`（本地预览）与 `apps/mobile/scripts/build-web.mjs`（原生 App 打包）复用同一套 `validateLibrary` / `buildContentAllowList` / `toContentPath`。
 

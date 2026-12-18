@@ -64,6 +64,9 @@ test('server.mjs：本地预览服务托管 reader-core、映射内容清单并�
     assert.equal(lib.books.length, 2)
     const rels = await (await fetch(base + '/reader/data/relations.json')).json()
     assert.equal(rels.relations.length, 2)
+    const search = await (await fetch(base + '/reader/data/search-index.json')).json()
+    assert.equal(search.books.length, 2)
+    assert.ok(search.books[0].editions[0].chapters[0].paragraphs.length > 0)
 
     const chapter = await fetch(base + '/' + encodeURIComponent('红楼梦') + '/' + encodeURIComponent('脂评汇本') + '/' + encodeURIComponent('001-卷首.md'))
     assert.equal(chapter.status, 200)

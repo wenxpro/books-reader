@@ -502,3 +502,78 @@ test('SourcePanel / 错误映射：invalid-library 原因有对应中英文提�
   assert.match(text, /当前目录不可用/)
   assert.match(text, /library\.json 无效/)
 })
+
+test('SourceSwitcher：正常书架页可切换最近目录/选择/手动路径，BooksViewport 提供入口', () => {
+  const { exp } = loadBundle()
+  assert.equal(typeof exp.SourceSwitcher, 'function')
+  const viewport = exp.createViewportStore()
+  viewport.set({ left: 0, top: 0, width: 900, height: 700 })
+  const map = new Map()
+  const storage = {
+    getItem: (k) => (map.has(k) ? map.get(k) : null),
+    setItem: (k, v) => { map.set(k, String(v)) },
+  }
+  const source = exp.createSourceStore({ fetch: async () => ({ ok: false, status: 0 }), storage })
+  source.setState({
+    loading: false, error: '', revision: 2,
+    info: { configured: true, valid: true, booksDir: '/tmp/books-a', reason: null },
+  })
+  source.rememberRecent('/tmp/books-c')
+  source.rememberRecent('/tmp/books-b')
+  const t = (k) => exp.messages.zh[k] ?? k
+
+  const tree = exp.BooksViewport({ viewport, source, t, usePanelInfo: () => true })
+  assert.equal(tree.children[0].type, 'iframe')
+  assert.equal(tree.children[1].props.className, 'dbr-refresh')
+  assert.equal(tree.children[2].type, 'button')
+  assert.equal(tree.children[2].props.className, 'dbr-source-toggle')
+  assert.equal(flattenText(tree.children[2]), '内容目录')
+  assert.equal(tree.children[2].props.title, '切换内容目录')
+
+  const panel = exp.SourceSwitcher({ source, state: source.get(), t, onClose: () => {} })
+  assert.equal(panel.type, 'div')
+  assert.equal(panel.props.className, 'dbr-switcher')
+  const text = flattenText(panel)
+  assert.match(text, /切换内容目录/)
+  assert.match(text, /当前引用：\/tmp\/books-a/)
+  assert.match(text, /最近使用/)
+  assert.match(text, /\/tmp\/books-c/)
+  assert.match(text, /\/tmp\/books-b/)
+  assert.match(text, /选择目录…/)
+  assert.match(text, /保存并切换/)
+  const recent = collect(panel, (node) => node.type === 'button' && String(node.props?.className || '').includes('dbr-source-recent-item'))
+  assert.equal(recent.length, 2)
+  assert.equal(recent[0].props.title, '/tmp/books-b')
+  assert.equal(recent[1].props.title, '/tmp/books-c')
+  assert.equal(recent[0].props['aria-current'], 'false')
+  const inputs = collect(panel, (node) => node.type === 'input')
+  assert.equal(inputs.length, 1)
+  assert.equal(inputs[0].props.value, '/tmp/books-a')
+})
+
+test('SourceSwitcher 与配置面板均可触发 applyBooksDir 切换并记住最近目录', async () => {
+  const { exp } = loadBundle()
+  let current = { configured: true, valid: true, booksDir: '/tmp/a', reason: null }
+  const written = []
+  const fetchMock = async (url) => {
+    const q = url.indexOf('?path=')
+    if (q >= 0) {
+      const candidate = decodeURIComponent(url.slice(q + 6))
+      return { ok: true, status: 200, json: async () => ({ configured: true, valid: true, booksDir: candidate, reason: null }) }
+    }
+    return { ok: true, status: 200, json: async () => current }
+  }
+  const map = new Map()
+  const storage = {
+    getItem: (k) => (map.has(k) ? map.get(k) : null),
+    setItem: (k, v) => { map.set(k, String(v)) },
+  }
+  const store = exp.createSourceStore({ fetch: fetchMock, storage, setTimeout: (fn) => { fn(); return 0 } })
+  store.bindConfigForm({ set: async (field, value) => { written.push([field, value]); current = { configured: true, valid: true, booksDir: value, reason: null }; return true } })
+  assert.equal(store.getRecent().includes('/tmp/a'), false)
+  await store.applyBooksDir('/tmp/b')
+  assert.deepEqual(written, [['booksDir', '/tmp/b']])
+  assert.equal(store.get().revision, 1)
+  assert.equal(store.getRecent()[0], '/tmp/b')
+  assert.equal(store.get().info.booksDir, '/tmp/b')
+})

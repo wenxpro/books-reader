@@ -1,16 +1,17 @@
-// state.js — 阅读进度、书签与设置的本地持久化（localStorage）。
+// state.js — 阅读进度、书签、笔记/划线与设置的本地持久化（localStorage）。
 // 状态结构：
 // {
 //   settings: { theme, fontSize, lineHeight, fontFamily, ttsRate, ttsVoice, textMode },
 //   progress: { "<bookId>:<editionId>": { read: [1,2], positions: { "1": 0.42 }, updatedAt } },
 //   last: { bookId, editionId, chapter } | null,
 //   offline: { "<bookId>:<editionId>": timestamp },
-//   bookmarks: [{ bookId, editionId, chapter, paragraph, text, createdAt }]
+//   bookmarks: [{ bookId, editionId, chapter, paragraph, text, createdAt }],
+//   annotations: [{ id, bookId, editionId, chapter, paragraph, start, end, exact, note, createdAt, updatedAt }]
 // }
 
 export const STORAGE_KEY = 'books-zh:reader:v1';
 export const BACKUP_FORMAT = 'books-zh-backup';
-export const BACKUP_VERSION = 1;
+export const BACKUP_VERSION = 2;
 
 export const DEFAULT_SETTINGS = Object.freeze({
   theme: 'paper',
@@ -35,7 +36,7 @@ export function progressKey(bookId, editionId) {
 }
 
 export function emptyState() {
-  return { settings: { ...DEFAULT_SETTINGS }, progress: {}, last: null, offline: {}, bookmarks: [] };
+  return { settings: { ...DEFAULT_SETTINGS }, progress: {}, last: null, offline: {}, bookmarks: [], annotations: [] };
 }
 
 function clampNumber(value, lo, hi, fallback) {
@@ -93,6 +94,27 @@ function compareBookmarksNewestFirst(a, b) {
   return (b.createdAt - a.createdAt) || bookmarkKey(a).localeCompare(bookmarkKey(b));
 }
 
+function normalizeAnnotation(raw) {
+  if (!raw || typeof raw !== 'object') return null;
+  const id = typeof raw.id === 'string' ? raw.id.trim().slice(0, 80) : '';
+  const bookId = typeof raw.bookId === 'string' ? raw.bookId.trim() : '';
+  const editionId = typeof raw.editionId === 'string' ? raw.editionId.trim() : '';
+  const chapter = Number(raw.chapter);
+  const paragraph = Number(raw.paragraph);
+  const start = Number(raw.start);
+  const end = Number(raw.end);
+  const exact = typeof raw.exact === 'string' ? raw.exact.slice(0, 1000) : '';
+  const createdAt = Number.isFinite(Number(raw.createdAt)) ? Number(raw.createdAt) : 0;
+  const updatedAt = Number.isFinite(Number(raw.updatedAt)) ? Number(raw.updatedAt) : createdAt;
+  if (!id || !bookId || !editionId) return null;
+  if (!Number.isInteger(chapter) || chapter < 1) return null;
+  if (!Number.isInteger(paragraph) || paragraph < 0) return null;
+  if (!Number.isInteger(start) || !Number.isInteger(end) || start < 0 || end <= start) return null;
+  if (!exact.trim()) return null;
+  const note = typeof raw.note === 'string' ? raw.note.trim().slice(0, 4000) : '';
+  return { id, bookId, editionId, chapter, paragraph, start, end, exact, note, createdAt, updatedAt };
+}
+
 export function normalizeState(raw) {
   const base = emptyState();
   if (!raw || typeof raw !== 'object') return base;
@@ -138,6 +160,16 @@ export function normalizeState(raw) {
       base.bookmarks.push(b);
     }
     base.bookmarks.sort(compareBookmarksNewestFirst);
+  }
+
+  if (Array.isArray(raw.annotations)) {
+    const seen = new Set();
+    for (const item of raw.annotations) {
+      const a = normalizeAnnotation(item);
+      if (!a || seen.has(a.id)) continue;
+      seen.add(a.id);
+      base.annotations.push(a);
+    }
   }
 
   return base;
@@ -260,7 +292,64 @@ export function removeBookmark(state, key) {
   return state.bookmarks.length !== before;
 }
 
-// ---------- 备份与恢复（导出 / 导入进度与书签） ----------
+// ---------- 笔记 / 划线（annotations） ----------
+
+export function newAnnotationId() {
+  return 'a' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+}
+
+export function listAnnotations(state, bookId, editionId) {
+  const list = Array.isArray(state && state.annotations) ? state.annotations : [];
+  return list
+    .filter((a) => (!bookId || a.bookId === bookId) && (!editionId || a.editionId === editionId))
+    .slice()
+    .sort((a, b) => (a.chapter - b.chapter) || (a.paragraph - b.paragraph) || (a.start - b.start) || (a.createdAt - b.createdAt));
+}
+
+export function findAnnotation(state, id) {
+  const list = Array.isArray(state && state.annotations) ? state.annotations : [];
+  return list.find((a) => a.id === id) || null;
+}
+
+export function addAnnotation(state, data) {
+  const src = data && typeof data === 'object' ? data : {};
+  const now = Number.isFinite(Number(src.createdAt)) ? Number(src.createdAt) : Date.now();
+  const a = normalizeAnnotation({
+    id: src.id || newAnnotationId(),
+    bookId: src.bookId,
+    editionId: src.editionId,
+    chapter: src.chapter,
+    paragraph: src.paragraph,
+    start: src.start,
+    end: src.end,
+    exact: src.exact,
+    note: src.note,
+    createdAt: now,
+    updatedAt: now,
+  });
+  if (!a) return null;
+  if (!Array.isArray(state.annotations)) state.annotations = [];
+  if (state.annotations.some((x) => x.id === a.id)) return null;
+  state.annotations.push(a);
+  return a;
+}
+
+export function setAnnotationNote(state, id, note) {
+  const a = findAnnotation(state, id);
+  if (!a) return null;
+  a.note = typeof note === 'string' ? note.trim().slice(0, 4000) : '';
+  a.updatedAt = Date.now();
+  return a;
+}
+
+export function removeAnnotation(state, id) {
+  if (!Array.isArray(state.annotations)) return false;
+  const before = state.annotations.length;
+  state.annotations = state.annotations.filter((a) => a.id !== id);
+  return state.annotations.length !== before;
+}
+
+// ---------- 备份与恢复（导出 / 导入进度、书签、笔记与划线；兼容 v1 备份） ----------
 
 export function buildBackup(state, now) {
   const src = normalizeState(state);
@@ -272,6 +361,7 @@ export function buildBackup(state, now) {
     progress: src.progress,
     last: src.last,
     bookmarks: src.bookmarks,
+    annotations: src.annotations,
   };
 }
 
@@ -291,7 +381,8 @@ export function parseBackup(input) {
   if (!Number.isInteger(version) || version < 1 || version > BACKUP_VERSION) {
     throw new Error('备份文件版本不支持');
   }
-  const norm = normalizeState({ progress: data.progress, last: data.last, bookmarks: data.bookmarks });
+  // v1 备份没有 annotations；normalizeState 会安全降级为空数组。
+  const norm = normalizeState({ progress: data.progress, last: data.last, bookmarks: data.bookmarks, annotations: data.annotations });
   return {
     format: BACKUP_FORMAT,
     version,
@@ -299,15 +390,18 @@ export function parseBackup(input) {
     progress: norm.progress,
     last: norm.last,
     bookmarks: norm.bookmarks,
+    annotations: norm.annotations,
   };
 }
 
-// 把备份合并进当前状态：已读取并集，阅读位置以较新的一份为准，书签按位置去重；
-// 当前设备的外观设置、离线缓存标记与已有「继续阅读」位置保持不变。
+// 把备份合并进当前状态：已读取并集，阅读位置以较新的一份为准，书签按位置去重，
+// 笔记/划线按 id 合并（同 id 取 updatedAt 较新者）；当前设备的外观设置、离线缓存标记
+// 与已有「继续阅读」位置保持不变。
 export function applyBackup(state, input) {
   const backup = parseBackup(input);
   let addedRead = 0;
   let addedBookmarks = 0;
+  let addedAnnotations = 0;
 
   if (!state.progress || typeof state.progress !== 'object') state.progress = {};
   for (const [key, incRaw] of Object.entries(backup.progress)) {
@@ -349,5 +443,24 @@ export function applyBackup(state, input) {
   }
   state.bookmarks.sort(compareBookmarksNewestFirst);
 
-  return { addedRead, addedBookmarks, totalBookmarks: state.bookmarks.length };
+  if (!Array.isArray(state.annotations)) state.annotations = [];
+  const annotationsById = new Map(state.annotations.map((a) => [a.id, a]));
+  for (const inc of backup.annotations) {
+    const cur = annotationsById.get(inc.id);
+    if (!cur) {
+      state.annotations.push({ ...inc });
+      annotationsById.set(inc.id, inc);
+      addedAnnotations += 1;
+    } else if (inc.updatedAt > cur.updatedAt) {
+      Object.assign(cur, { ...inc });
+    }
+  }
+
+  return {
+    addedRead,
+    addedBookmarks,
+    totalBookmarks: state.bookmarks.length,
+    addedAnnotations,
+    totalAnnotations: state.annotations.length,
+  };
 }

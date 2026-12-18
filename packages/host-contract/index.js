@@ -30,6 +30,7 @@ export const CONTENT_MANIFEST_CANDIDATES = Object.freeze([
 /** 阅读器相对自身索引页请求的数据 URL（由宿主映射到内容目录）。 */
 export const CONTENT_MANIFEST_URL = 'data/library.json'
 export const CONTENT_RELATIONS_URL = 'data/relations.json'
+export const CONTENT_SEARCH_INDEX_URL = 'data/search-index.json'
 
 /** 宿主 <-> 阅读器 iframe 的嵌入协议（postMessage）。 */
 export const EMBED_PROTOCOL = Object.freeze({
@@ -75,6 +76,12 @@ export function toContentPath(readerRelative) {
 export function relationsPathForManifest(manifestPath) {
   if (!isSafeContentPath(manifestPath) || !manifestPath.endsWith('library.json')) return null
   return manifestPath.slice(0, -'library.json'.length) + 'relations.json'
+}
+
+/** 与 library.json 同目录的 search-index.json 路径；非法返回 null。 */
+export function searchIndexPathForManifest(manifestPath) {
+  if (!isSafeContentPath(manifestPath) || !manifestPath.endsWith('library.json')) return null
+  return manifestPath.slice(0, -'library.json'.length) + 'search-index.json'
 }
 
 /**
@@ -153,6 +160,8 @@ export function buildContentAllowList(library, manifestPath = CONTENT_MANIFEST_U
     allow.add(manifestPath)
     const relationsPath = relationsPathForManifest(manifestPath)
     if (relationsPath) allow.add(relationsPath)
+    const searchIndexPath = searchIndexPathForManifest(manifestPath)
+    if (searchIndexPath) allow.add(searchIndexPath)
   }
   const books = library && Array.isArray(library.books) ? library.books : []
   for (const book of books) {

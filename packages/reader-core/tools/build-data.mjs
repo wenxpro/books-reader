@@ -42,6 +42,7 @@ const { root: ROOT } = parseArgs(process.argv.slice(2))
 const DATA_DIR = path.join(ROOT, 'data')
 const OUT = path.join(DATA_DIR, 'library.json')
 const REL_OUT = path.join(DATA_DIR, 'relations.json')
+const SEARCH_OUT = path.join(DATA_DIR, 'search-index.json')
 const LINKS_DIR = path.join(ROOT, 'links')
 
 function posix(p) {
@@ -327,6 +328,29 @@ async function buildRelations(books, records) {
   return relations
 }
 
+async function buildSearchIndex(books) {
+  const out = []
+  for (const book of books) {
+    const editions = []
+    for (const edition of book.editions) {
+      const chapters = []
+      for (const chapter of edition.chapters) {
+        const md = await readFile(contentAbs(chapter.file), 'utf8')
+        const parsed = parseChapterMarkdown(md)
+        chapters.push({
+          n: chapter.n,
+          label: chapter.label,
+          name: chapter.name,
+          paragraphs: parsed.paragraphs.map((p) => p.trim()).filter(Boolean),
+        })
+      }
+      editions.push({ id: edition.id, name: edition.name, chapters })
+    }
+    out.push({ id: book.id, title: book.title, editions })
+  }
+  return { version: 1, generatedAt: new Date().toISOString(), books: out }
+}
+
 async function main() {
   const bookMetas = await discoverBooks()
   const books = []
@@ -360,9 +384,12 @@ async function main() {
     relations,
   }
 
+  const searchIndex = await buildSearchIndex(books)
+
   await mkdir(DATA_DIR, { recursive: true })
   await writeFile(OUT, JSON.stringify(manifest, null, 2) + '\n', 'utf8')
   await writeFile(REL_OUT, JSON.stringify(relationsManifest, null, 2) + '\n', 'utf8')
+  await writeFile(SEARCH_OUT, JSON.stringify(searchIndex) + '\n', 'utf8')
 
   for (const b of books) {
     for (const e of b.editions) {
@@ -370,7 +397,8 @@ async function main() {
     }
   }
   console.log('跨书关联: ' + relations.length + ' 条（全部校验通过）')
-  console.log('已写入 ' + posix(path.relative(process.cwd(), OUT)) + ' 与 ' + posix(path.relative(process.cwd(), REL_OUT)))
+  console.log('搜索索引: ' + books.length + ' 本书（' + path.basename(SEARCH_OUT) + '）')
+  console.log('已写入 ' + posix(path.relative(process.cwd(), OUT)) + '、' + posix(path.relative(process.cwd(), REL_OUT)) + ' 与 ' + posix(path.relative(process.cwd(), SEARCH_OUT)))
 }
 
 main().catch((err) => {

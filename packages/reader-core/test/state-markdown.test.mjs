@@ -6,7 +6,8 @@ import {
   emptyState, normalizeState, loadState, saveState, recordPosition, markRead, markUnread,
   readCount, isRead, getPosition, getLastLocation, progressKey, getProgress,
   bookmarkKey, listBookmarks, addBookmark, removeBookmark,
-  buildBackup, parseBackup, applyBackup, BACKUP_FORMAT,
+  buildBackup, parseBackup, applyBackup, BACKUP_FORMAT, BACKUP_VERSION,
+  listAnnotations, findAnnotation, addAnnotation, setAnnotationNote, removeAnnotation,
   DEFAULT_SETTINGS, FONT_SIZE_MIN, FONT_SIZE_MAX, TTS_RATES, TEXT_MODES,
 } from '../lib/state.js'
 
@@ -121,13 +122,26 @@ test('state: 备份导出 / 解析 / 合并（不覆盖本机设置与已有继�
 
   const backup = buildBackup(a, Date.UTC(2026, 11, 18, 12, 0, 0))
   assert.equal(backup.format, BACKUP_FORMAT)
-  assert.equal(backup.version, 1)
+  assert.equal(backup.version, BACKUP_VERSION)
+  assert.equal(backup.version, 2)
+  assert.deepEqual(backup.annotations, [])
   assert.deepEqual(backup.progress['hongloumeng:huijiao'].read, [1, 2])
   assert.equal('settings' in backup, false)
   assert.equal(parseBackup(JSON.stringify(backup)).bookmarks.length, 1)
   assert.throws(() => parseBackup('{bad'), /JSON/)
   assert.throws(() => parseBackup({ format: 'other' }), /不是/)
-  assert.throws(() => parseBackup({ format: BACKUP_FORMAT, version: 2 }), /版本/)
+  assert.throws(() => parseBackup({ format: BACKUP_FORMAT, version: BACKUP_VERSION + 1 }), /版本/)
+
+  // v1 旧备份（没有 annotations 字段）仍可解析和合并
+  const v1 = { format: BACKUP_FORMAT, version: 1, exportedAt: '2026-12-01T00:00:00.000Z', progress: backup.progress, last: backup.last, bookmarks: backup.bookmarks }
+  const parsedV1 = parseBackup(v1)
+  assert.equal(parsedV1.version, 1)
+  assert.deepEqual(parsedV1.annotations, [])
+  const fromV1 = emptyState()
+  const v1Stats = applyBackup(fromV1, v1)
+  assert.equal(v1Stats.addedRead, 2)
+  assert.equal(v1Stats.addedBookmarks, 1)
+  assert.equal(v1Stats.addedAnnotations, 0)
 
   const b = emptyState()
   b.settings.theme = 'paper'
@@ -148,4 +162,47 @@ test('state: 备份导出 / 解析 / 合并（不覆盖本机设置与已有继�
   assert.equal(statsC.addedRead, 2)
   assert.deepEqual(c.last, { bookId: 'hongloumeng', editionId: 'huijiao', chapter: 2 })
   assert.equal(c.settings.theme, DEFAULT_SETTINGS.theme)
+})
+
+test('state: 笔记/划线新增、去重校验、改笔记、删除与备份 v2 合并', () => {
+  const s = emptyState()
+  const a = addAnnotation(s, { id: 'a1', bookId: 'hongloumeng', editionId: 'huijiao', chapter: 1, paragraph: 2, start: 3, end: 9, exact: '甄士隐', note: '  第一条笔记  ', createdAt: 100 })
+  assert.ok(a)
+  assert.equal(a.note, '第一条笔记')
+  assert.equal(a.id, 'a1')
+  assert.equal(addAnnotation(s, { id: 'a1', bookId: 'hongloumeng', editionId: 'huijiao', chapter: 1, paragraph: 2, start: 3, end: 9, exact: '甄士隐' }), null)
+  assert.equal(addAnnotation(s, { id: 'bad1', bookId: 'hongloumeng', editionId: 'huijiao', chapter: 1, paragraph: 2, start: 5, end: 5, exact: 'x' }), null)
+  assert.equal(addAnnotation(s, { id: 'bad2', bookId: 'hongloumeng', editionId: 'huijiao', chapter: 0, paragraph: 0, start: 0, end: 1, exact: 'x' }), null)
+  assert.equal(addAnnotation(s, { id: 'bad3', bookId: 'hongloumeng', editionId: 'huijiao', chapter: 1, paragraph: 0, start: 0, end: 1, exact: '   ' }), null)
+  addAnnotation(s, { id: 'a2', bookId: 'hongloumeng', editionId: 'huijiao', chapter: 1, paragraph: 1, start: 0, end: 4, exact: '好了歌', note: '', createdAt: 200 })
+  assert.deepEqual(listAnnotations(s, 'hongloumeng', 'huijiao').map((x) => x.id), ['a2', 'a1'])
+  assert.equal(findAnnotation(s, 'a1').note, '第一条笔记')
+  setAnnotationNote(s, 'a1', '  更新笔记  ')
+  assert.equal(findAnnotation(s, 'a1').note, '更新笔记')
+  assert.ok(findAnnotation(s, 'a1').updatedAt >= 100)
+  assert.equal(removeAnnotation(s, 'missing'), false)
+  assert.equal(removeAnnotation(s, 'a2'), true)
+  assert.equal(s.annotations.length, 1)
+
+  // 旧本机状态（没有 annotations 字段）正常降级；非法 annotation 被丢弃
+  const legacyLoaded = normalizeState({ settings: {}, progress: {}, annotations: [{ id: 'x' }, 123] })
+  assert.deepEqual(legacyLoaded.annotations, [])
+
+  // v2 备份包含笔记/划线，并在另一台设备上合并：按 id 去重，同 id 取 updatedAt 较新者
+  const backup = buildBackup(s, 1000)
+  assert.equal(backup.annotations.length, 1)
+  assert.equal(backup.annotations[0].note, '更新笔记')
+  const other = emptyState()
+  addAnnotation(other, { id: 'b1', bookId: 'hongloumeng', editionId: 'huijiao', chapter: 2, paragraph: 0, start: 0, end: 2, exact: '甲乙', note: '本机', createdAt: 50 })
+  const stats = applyBackup(other, backup)
+  assert.equal(stats.addedAnnotations, 1)
+  assert.equal(stats.totalAnnotations, 2)
+  assert.equal(findAnnotation(other, 'a1').note, '更新笔记')
+  // 再次导入同 id 的较旧备份不覆盖较新笔记
+  const older = JSON.parse(JSON.stringify(backup))
+  older.annotations[0].note = '旧笔记'
+  older.annotations[0].updatedAt = 1
+  const stats2 = applyBackup(other, older)
+  assert.equal(stats2.addedAnnotations, 0)
+  assert.equal(findAnnotation(other, 'a1').note, '更新笔记')
 })

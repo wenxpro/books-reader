@@ -4,9 +4,11 @@ import {
   loadState, saveState, getProgress, readCount, isRead, markRead, markUnread,
   recordPosition, getPosition, getLastLocation, progressKey,
   bookmarkKey, listBookmarks, addBookmark, removeBookmark, buildBackup, applyBackup,
+  listAnnotations, findAnnotation, addAnnotation, setAnnotationNote, removeAnnotation,
   DEFAULT_SETTINGS, FONT_SIZE_MIN, FONT_SIZE_MAX, LINE_HEIGHTS, TTS_RATES, TEXT_MODES,
 } from './lib/state.js';
 import { parseChapterMarkdown } from './lib/markdown.js';
+import { searchContent, highlightSegments, parseSearchTerms } from './lib/search.js';
 import { createSpeechController, buildSpeechSegments, listLocalMandarinVoices, stripSpeechAnnotations } from './lib/tts.js';
 import { nativeTtsAvailable, createNativeSpeechController } from './lib/tts-native.js';
 import { installHostBridge } from './lib/host-bridge.js';
@@ -23,6 +25,9 @@ const app = {
   relations: [],
   relationById: new Map(),
   relationIndex: new Map(),
+  searchIndex: null,
+  searchLoading: false,
+  searchError: '',
 };
 
 const ttsOptions = {
@@ -59,6 +64,11 @@ let ttsWakeLock = null;
 let nativeTtsPreparing = false;
 let rateMenuOpen = false;
 let lastViewportWidth = window.innerWidth;
+let searchDebounce = 0;
+let searchQuery = '';
+let pendingSelection = null;
+let noteEditorState = null;
+let selectionBarEl = null;
 // 屏幕顶部正在读的位置：段落下标 + 在该段内的相对位置；换文字版本、横竖屏切换时用它重新定位
 let viewAnchor = { p: 0, fraction: 0 };
 const VIEW_TOP_SAFE = 72;
@@ -79,6 +89,8 @@ const ICONS = {
   list: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>',
   download: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11m0 0 4-4m-4 4-4-4M5 20h14"/></svg>',
   bookmark: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6.5 4.5h11a1 1 0 0 1 1 1v14l-6.5-4.2-6.5 4.2v-14a1 1 0 0 1 1-1z"/></svg>',
+  search: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="6.4"/><path d="m16 16 4.6 4.6"/></svg>',
+  note: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 19.5h4L19 9a2.12 2.12 0 0 0-3-3L5.5 16.5l-1 3z"/><path d="m14.5 7.5 3 3"/></svg>',
   headphones: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 14v-2a7.5 7.5 0 0 1 15 0v2"/><rect x="3.2" y="13.2" width="4.2" height="7" rx="1.6"/><rect x="16.6" y="13.2" width="4.2" height="7" rx="1.6"/></svg>',
   play: '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.2v13.6a.6.6 0 0 0 .9.5l11-6.8a.6.6 0 0 0 0-1l-11-6.8a.6.6 0 0 0-.9.5z"/></svg>',
   pause: '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6.5" y="5" width="3.6" height="14" rx="1.2"/><rect x="13.9" y="5" width="3.6" height="14" rx="1.2"/></svg>',
@@ -341,6 +353,7 @@ function shelfView() {
       '<div class="brand"><span class="brand-seal" aria-hidden="true">书</span><span>books-zh</span></div>' +
       '<div class="shelf-head-actions">' +
         '<span class="shelf-head-note">随身书房</span>' +
+        '<button type="button" class="icon-btn shelf-search-btn" data-action="search" aria-label="搜索全书" title="搜索全书">' + icon('search') + '</button>' +
         '<button type="button" class="icon-btn shelf-backup-btn" data-action="backup" aria-label="备份与恢复" title="备份与恢复">' + icon('download') + '</button>' +
       '</div>' +
     '</header>' +
@@ -539,14 +552,37 @@ function relChipHtml(eps) {
     esc(ids.join(',')) + '">' + label + ' · ' + ids.length + '</button>';
 }
 
-// 把段落文本按关联锚点的起止位置切成片段，命中的片段包成可点击的 <mark class="xref">。
-function decorateInnerHtml(text, eps) {
+function annotationsForChapter(bookId, editionId, n) {
+  return listAnnotations(app.state, bookId, editionId).filter(function (a) { return a.chapter === n; });
+}
+
+function highlightMap(annotations) {
+  const map = {};
+  (annotations || []).forEach(function (a) {
+    if (!map[a.paragraph]) map[a.paragraph] = [];
+    map[a.paragraph].push(a);
+  });
+  return map;
+}
+
+// 把段落文本按关联锚点与用户划线的起止位置切成片段：
+// - 命中关联锚点的片段包成可点击的 <mark class="xref">（优先响应关联气泡）；
+// - 只命中用户划线的片段包成 <mark class="user-hl" data-hl="...">，点击打开/编辑笔记；
+// - 其余转义为纯文本，换行变 <br>。
+function decorateInnerHtml(text, eps, userHls) {
   const spans = (eps || []).filter(endpointHasSpan);
-  if (!spans.length) return esc(text).replace(/\n/g, '<br>');
+  const hls = (userHls || []).filter(function (h) {
+    return Number.isInteger(h.start) && Number.isInteger(h.end) && h.start >= 0 && h.end > h.start && h.end <= text.length;
+  });
+  if (!spans.length && !hls.length) return esc(text).replace(/\n/g, '<br>');
   const points = [0, text.length];
   spans.forEach(function (ep) {
     points.push(Math.max(0, Math.min(text.length, ep.start)));
     points.push(Math.max(0, Math.min(text.length, ep.end)));
+  });
+  hls.forEach(function (h) {
+    points.push(h.start);
+    points.push(h.end);
   });
   const cuts = Array.from(new Set(points)).sort(function (a, b) { return a - b; });
   let html = '';
@@ -559,9 +595,14 @@ function decorateInnerHtml(text, eps) {
     spans.forEach(function (ep) {
       if (ep.start <= a && ep.end >= b && ids.indexOf(ep.relId) < 0) ids.push(ep.relId);
     });
+    const activeHls = hls.filter(function (h) { return h.start <= a && h.end >= b; });
     if (ids.length) {
-      html += '<mark class="xref" role="button" tabindex="0" data-action="open-relations" data-rels="' +
+      html += '<mark class="xref' + (activeHls.length ? ' has-user-hl' : '') + '" role="button" tabindex="0" data-action="open-relations" data-rels="' +
         esc(ids.join(',')) + '">' + segHtml + '</mark>';
+    } else if (activeHls.length) {
+      const hl = activeHls[0];
+      html += '<mark class="user-hl' + (hl.note ? ' has-note' : '') + '" role="button" tabindex="0" data-action="open-note" data-hl="' +
+        esc(hl.id) + '">' + segHtml + '</mark>';
     } else {
       html += segHtml;
     }
@@ -570,12 +611,13 @@ function decorateInnerHtml(text, eps) {
 }
 
 // opts.inline：是否在文字里渲染行内划线；opts.chips：'all' | 'nonSpan' | 'none' 段落后的关联标签
-function paragraphsHtml(paragraphs, relEndpoints, opts) {
+function paragraphsHtml(paragraphs, relEndpoints, opts, hlsByPara) {
   const inline = !!(opts && opts.inline);
   const chipMode = (opts && opts.chips) || 'none';
   return paragraphs.map(function (p, i) {
     const eps = endpointsAt(relEndpoints, i);
-    const inner = inline ? decorateInnerHtml(p, eps) : esc(p).replace(/\n/g, '<br>');
+    const hls = hlsByPara ? hlsByPara[i] : null;
+    const inner = inline ? decorateInnerHtml(p, eps, hls) : esc(p).replace(/\n/g, '<br>');
     let chips = '';
     if (chipMode === 'all') chips = relChipHtml(eps);
     else if (chipMode === 'nonSpan') chips = relChipHtml(eps.filter(function (ep) { return !endpointHasSpan(ep); }));
@@ -584,11 +626,12 @@ function paragraphsHtml(paragraphs, relEndpoints, opts) {
 }
 
 // 正文渲染：原文 / 白话 / 逐段对照。对照时每对 [data-p] 是整体，朗读和滚动都以它为段落单位。
-function chapterBodyHtml(mode, paragraphs, plainParagraphs, relEndpoints) {
+function chapterBodyHtml(mode, paragraphs, plainParagraphs, relEndpoints, annotations) {
   const orig = Array.isArray(paragraphs) ? paragraphs : [];
   const plain = Array.isArray(plainParagraphs) && plainParagraphs.length ? plainParagraphs : null;
+  const hlsByPara = highlightMap(annotations);
   if (mode === 'plain' && plain) {
-    // 白话正文与原文字句不同，无法按字符区间划线，改为在对应段落后给出关联标签
+    // 白话正文与原文字句不同，无法按字符区间划线，改为在对应段落后给出关联/笔记标签
     return '<div class="chapter-body chapter-body--plain">' +
       paragraphsHtml(plain, relEndpoints, { inline: false, chips: 'all' }) + '</div>';
   }
@@ -601,14 +644,14 @@ function chapterBodyHtml(mode, paragraphs, plainParagraphs, relEndpoints) {
       const eps = endpointsAt(relEndpoints, i);
       const bareChips = relChipHtml(eps.filter(function (ep) { return !endpointHasSpan(ep); }));
       html += '<div class="para-pair" data-p="' + i + '">' +
-        (o ? '<p class="para-orig">' + decorateInnerHtml(o, eps) + '</p>' + bareChips : '') +
+        (o ? '<p class="para-orig">' + decorateInnerHtml(o, eps, hlsByPara[i]) + '</p>' + bareChips : '') +
         (t ? '<p class="para-plain">' + esc(t).replace(/\n/g, '<br>') + '</p>' : '') +
       '</div>';
     }
     return '<div class="chapter-body chapter-body--parallel">' + html + '</div>';
   }
   return '<div class="chapter-body">' +
-    paragraphsHtml(orig, relEndpoints, { inline: true, chips: 'nonSpan' }) + '</div>';
+    paragraphsHtml(orig, relEndpoints, { inline: true, chips: 'nonSpan' }, hlsByPara) + '</div>';
 }
 
 function currentRatio() {
@@ -662,6 +705,7 @@ function readerView(book, edition, chapter, paragraphs, plainParagraphs, relEndp
       '<div class="reader-top-title"><span>' + esc(book.title) + '</span><small>' + esc(edition.name) + ' · ' + chapter.n + ' / ' + edition.chapterCount + '</small></div>' +
       '<button type="button" class="icon-btn tts-top-btn" id="tts-top-btn" data-action="tts-toggle" aria-label="开始朗读" aria-pressed="false" title="朗读本' + esc(unit) + '">' + icon('headphones') + '</button>' +
       '<button type="button" class="icon-btn bookmark-btn" data-action="bookmarks" aria-label="书签" title="书签" aria-haspopup="dialog">' + icon('bookmark') + '</button>' +
+      '<button type="button" class="icon-btn note-top-btn" data-action="annotations" aria-label="笔记与划线" title="笔记与划线" aria-haspopup="dialog">' + icon('note') + '</button>' +
       '<button type="button" class="icon-btn text-btn" data-action="settings" aria-label="阅读设置" aria-haspopup="dialog">Aa</button>' +
     '</header>' +
     '<main id="main" class="reader-main shell" tabindex="-1">' +
@@ -671,7 +715,7 @@ function readerView(book, edition, chapter, paragraphs, plainParagraphs, relEndp
           '<p class="chapter-meta">' + esc(book.title) + ' · ' + esc(edition.name) + ' · 第 ' + chapter.n + ' / ' + edition.chapterCount + ' ' + esc(unit) + '</p>' +
         '</div>' +
         modeSwitch +
-        chapterBodyHtml(mode, paragraphs, plainParagraphs, relEndpoints) +
+        chapterBodyHtml(mode, paragraphs, plainParagraphs, relEndpoints, annotationsForChapter(book.id, edition.id, chapter.n)) +
         '<footer class="chapter-end">' +
           '<span class="chapter-end-mark" aria-hidden="true">· 本' + esc(unit) + '完 ·</span>' +
           '<div class="chapter-end-nav">' + endPrev + endNext + '</div>' +
@@ -863,7 +907,7 @@ function rerenderChapterBody(anchor) {
   const modeNow = effectiveTextMode(readerCtx.plainParagraphs);
   const bodyEl = document.querySelector('.chapter-body');
   if (!bodyEl) return;
-  bodyEl.outerHTML = chapterBodyHtml(modeNow, readerCtx.paragraphs || [], readerCtx.plainParagraphs || null, readerCtx.relEndpoints || []);
+  bodyEl.outerHTML = chapterBodyHtml(modeNow, readerCtx.paragraphs || [], readerCtx.plainParagraphs || null, readerCtx.relEndpoints || [], annotationsForChapter(readerCtx.bookId, readerCtx.editionId, readerCtx.n));
   document.querySelectorAll('.text-mode-btn').forEach(function (b) {
     b.setAttribute('aria-pressed', b.getAttribute('data-value') === modeNow ? 'true' : 'false');
   });
@@ -1198,6 +1242,8 @@ function selectTtsRate(value) {
 function showSheet(kind, html) {
   if (rateMenuOpen) setRateMenu(false);
   if (relationPopoverOpen) closeRelationPopover();
+  pendingSelection = null;
+  hideSelectionBar();
   if (sheetRoot.hidden) lastFocus = document.activeElement;
   sheetKind = kind;
   sheetRoot.innerHTML = html;
@@ -1210,6 +1256,8 @@ function showSheet(kind, html) {
 
 function closeSheet() {
   if (sheetRoot.hidden) return;
+  if (sheetKind === 'note') noteEditorState = null;
+  if (sheetKind === 'search' && searchDebounce) { clearTimeout(searchDebounce); searchDebounce = 0; }
   sheetKind = null;
   sheetRoot.classList.remove('is-open');
   sheetRoot.hidden = true;
@@ -1531,6 +1579,425 @@ function openSettingsSheet() {
   if (tts.isNative && typeof tts.refreshVoices === 'function') tts.refreshVoices();
 }
 
+// ---------- 全文搜索 ----------
+
+const SEARCH_INDEX_URL = 'data/search-index.json';
+
+function searchSheetHtml() {
+  return '<div class="sheet-backdrop" data-action="close-sheet"></div>' +
+    '<section class="sheet sheet--search" role="dialog" aria-modal="true" aria-labelledby="sheet-title">' +
+      '<div class="sheet-grab" aria-hidden="true"></div>' +
+      '<div class="sheet-head">' +
+        '<h2 id="sheet-title">搜索</h2>' +
+        '<button type="button" class="icon-btn" data-action="close-sheet" aria-label="关闭搜索">' + icon('close') + '</button>' +
+      '</div>' +
+      '<div class="search-box">' +
+        '<span class="search-box-icon" aria-hidden="true">' + icon('search') + '</span>' +
+        '<input id="search-input" class="search-input" type="search" placeholder="搜索全书正文（空格分隔多个词）" autocomplete="off" enterkeyhint="search" aria-label="搜索全书">' +
+      '</div>' +
+      '<div class="sheet-body search-body">' +
+        '<div id="search-status" class="search-status" role="status" aria-live="polite"></div>' +
+        '<ol id="search-results" class="search-results"></ol>' +
+      '</div>' +
+    '</section>';
+}
+
+function openSearchSheet() {
+  searchQuery = '';
+  showSheet('search', searchSheetHtml());
+  requestAnimationFrame(function () {
+    if (sheetKind !== 'search') return;
+    const input = document.getElementById('search-input');
+    if (input) {
+      input.value = searchQuery;
+      input.addEventListener('input', function () { onSearchInput(input.value); });
+      input.focus();
+    }
+    ensureSearchIndex();
+    updateSearchView();
+  });
+}
+
+function ensureSearchIndex() {
+  if (app.searchIndex || app.searchLoading) return;
+  app.searchLoading = true;
+  app.searchError = '';
+  fetch(SEARCH_INDEX_URL, { cache: 'no-cache' }).then(function (res) {
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    return res.json();
+  }).then(function (data) {
+    if (!data || !Array.isArray(data.books)) throw new Error('索引格式不对');
+    app.searchIndex = data;
+  }).catch(function (err) {
+    app.searchError = (err && err.message) ? err.message : String(err);
+  }).then(function () {
+    app.searchLoading = false;
+    if (sheetKind === 'search') updateSearchView();
+  });
+}
+
+function highlightTextHtml(text, terms) {
+  return highlightSegments(text, terms).map(function (seg) {
+    return seg.hit ? '<mark class="search-hit">' + esc(seg.text) + '</mark>' : esc(seg.text);
+  }).join('');
+}
+
+function onSearchInput(value) {
+  searchQuery = String(value || '');
+  if (searchDebounce) clearTimeout(searchDebounce);
+  searchDebounce = setTimeout(function () {
+    searchDebounce = 0;
+    if (sheetKind === 'search') updateSearchView();
+  }, 120);
+}
+
+function updateSearchView() {
+  const statusEl = document.getElementById('search-status');
+  const resultsEl = document.getElementById('search-results');
+  if (!statusEl || !resultsEl) return;
+  const q = searchQuery.trim();
+  const terms = parseSearchTerms(searchQuery);
+  if (!terms.length) {
+    statusEl.textContent = app.searchError ? '搜索索引不可用' : (app.searchIndex ? '输入关键词开始搜索' : '正在加载搜索索引…');
+    resultsEl.innerHTML = '';
+    return;
+  }
+  if (app.searchError) {
+    statusEl.innerHTML = '搜索索引不可用：' + esc(app.searchError) + '<br>请先在内容目录运行 build-data 生成 <code>data/search-index.json</code>。';
+    resultsEl.innerHTML = '';
+    return;
+  }
+  if (!app.searchIndex) {
+    statusEl.textContent = '正在加载搜索索引…';
+    resultsEl.innerHTML = '';
+    return;
+  }
+  const results = searchContent(app.searchIndex, q, { limit: 80, perChapter: 5 });
+  if (!results.length) {
+    statusEl.textContent = '没有找到包含「' + q + '」的段落';
+    resultsEl.innerHTML = '';
+    return;
+  }
+  statusEl.textContent = '找到 ' + results.length + ' 条结果' + (results.length >= 80 ? '（仅显示前 80 条，请缩小关键词）' : '');
+  resultsEl.innerHTML = results.map(function (r) {
+    const meta = esc(r.bookTitle) + ' · ' + esc(r.editionName) + ' · ' + esc(r.chapterLabel) + (r.chapterName ? '　' + esc(r.chapterName) : '') + ' · 第 ' + (r.paragraph + 1) + ' 段';
+    return '<li class="search-item"><a class="search-link" href="' + readHash(r.bookId, r.editionId, r.chapter, r.paragraph) + '">' +
+      '<span class="search-meta">' + meta + '</span>' +
+      '<span class="search-snippet">' + highlightTextHtml(r.snippet, terms) + '</span>' +
+    '</a></li>';
+  }).join('');
+}
+
+// ---------- 笔记 / 划线 ----------
+
+function clearNativeSelection() {
+  try {
+    const sel = window.getSelection && window.getSelection();
+    if (sel && sel.removeAllRanges) sel.removeAllRanges();
+  } catch (err) { /* ignore */ }
+}
+
+function hideSelectionBar() {
+  if (selectionBarEl) selectionBarEl.hidden = true;
+}
+
+function ensureSelectionBar() {
+  if (selectionBarEl) return selectionBarEl;
+  selectionBarEl = document.createElement('div');
+  selectionBarEl.className = 'selection-bar';
+  selectionBarEl.hidden = true;
+  selectionBarEl.innerHTML =
+    '<button type="button" class="selection-btn" data-action="hl-only">划线</button>' +
+    '<button type="button" class="selection-btn selection-btn--primary" data-action="hl-note">写笔记</button>';
+  selectionBarEl.addEventListener('pointerdown', function (e) { e.preventDefault(); });
+  selectionBarEl.addEventListener('mousedown', function (e) { e.preventDefault(); });
+  document.body.appendChild(selectionBarEl);
+  return selectionBarEl;
+}
+
+// 把正文 DOM 的边界点 (node, offset) 映射为原始段落字符串（\n 渲染为 <br>）的下标。
+function rawOffsetForPoint(root, targetNode, targetOffset) {
+  let pos = 0;
+  let result = null;
+  function advance(node) {
+    if (!node) return 0;
+    if (node.nodeType === 3) return node.data.length;
+    if (node.nodeType === 1) {
+      if (node.tagName === 'BR') return 1;
+      let n = 0;
+      for (let i = 0; i < node.childNodes.length; i++) n += advance(node.childNodes[i]);
+      return n;
+    }
+    return 0;
+  }
+  function contains(node, target) {
+    return node === target || !!(node.contains && node.contains(target));
+  }
+  function walk(node) {
+    if (result !== null) return;
+    if (node === targetNode) {
+      if (node.nodeType === 3) {
+        result = pos + Math.max(0, Math.min(targetOffset, node.data.length));
+        return;
+      }
+      if (node.nodeType === 1) {
+        if (node.tagName === 'BR') { result = pos; return; }
+        if (targetOffset <= 0) { result = pos; return; }
+        const kids = node.childNodes;
+        const count = Math.min(targetOffset, kids.length);
+        for (let i = 0; i < count; i++) {
+          const ch = kids[i];
+          if (ch.nodeType === 1 && ch.tagName === 'BR') pos += 1;
+          else pos += advance(ch);
+        }
+        result = pos;
+        return;
+      }
+    }
+    if (node.nodeType === 3) { pos += node.data.length; return; }
+    if (node.nodeType === 1) {
+      if (node.tagName === 'BR') { pos += 1; return; }
+      if (!contains(node, targetNode)) { pos += advance(node); return; }
+      for (let i = 0; i < node.childNodes.length && result === null; i++) walk(node.childNodes[i]);
+    }
+  }
+  walk(root);
+  return result;
+}
+
+function annotationRootFor(node) {
+  const el = node && node.nodeType === 1 ? node : (node ? node.parentElement : null);
+  if (!el) return null;
+  const orig = el.closest('.para-orig');
+  if (orig) {
+    const pair = orig.closest('.para-pair[data-p]');
+    if (pair) return { root: orig, paragraph: Number(pair.dataset.p) };
+  }
+  const p = el.closest('p[data-p]');
+  if (p) return { root: p, paragraph: Number(p.dataset.p) };
+  return null;
+}
+
+function selectionContext() {
+  if (!readerCtx || readerTextMode() === 'plain') return null;
+  const sel = window.getSelection ? window.getSelection() : null;
+  if (!sel || sel.isCollapsed || !sel.rangeCount) return null;
+  const body = document.querySelector('.chapter-body');
+  if (!body) return null;
+  const range = sel.getRangeAt(0);
+  if (!body.contains(range.commonAncestorContainer)) return null;
+  const startInfo = annotationRootFor(range.startContainer);
+  const endInfo = annotationRootFor(range.endContainer);
+  if (!startInfo || !endInfo || startInfo.root !== endInfo.root || startInfo.paragraph !== endInfo.paragraph) return null;
+  const raw = (readerCtx.paragraphs || [])[startInfo.paragraph];
+  if (typeof raw !== 'string') return null;
+  const start = rawOffsetForPoint(startInfo.root, range.startContainer, range.startOffset);
+  const end = rawOffsetForPoint(startInfo.root, range.endContainer, range.endOffset);
+  if (!Number.isInteger(start) || !Number.isInteger(end) || start < 0 || end <= start) return null;
+  const exact = raw.slice(start, end);
+  if (!exact.trim()) return null;
+  return { paragraph: startInfo.paragraph, start: start, end: end, exact: exact };
+}
+
+let selectionTimer = 0;
+function updateSelectionBar() {
+  if (!readerCtx || !sheetRoot.hidden || !popoverEl.hidden) { hideSelectionBar(); return; }
+  const sel = window.getSelection ? window.getSelection() : null;
+  if (!sel || sel.isCollapsed || !sel.rangeCount) { hideSelectionBar(); return; }
+  const ctx = selectionContext();
+  if (!ctx) { hideSelectionBar(); return; }
+  pendingSelection = ctx;
+  const bar = ensureSelectionBar();
+  bar.hidden = false;
+  const rect = sel.getRangeAt(0).getBoundingClientRect();
+  const vw = window.innerWidth;
+  const vh = window.innerHeight;
+  const bw = bar.offsetWidth || 148;
+  const bh = bar.offsetHeight || 38;
+  let left = rect.left + rect.width / 2 - bw / 2;
+  left = Math.max(10, Math.min(vw - bw - 10, left));
+  let top = rect.top - bh - 10;
+  if (top < 8) top = rect.bottom + 10;
+  top = Math.min(top, vh - bh - 8);
+  bar.style.left = Math.round(left) + 'px';
+  bar.style.top = Math.round(Math.max(8, top)) + 'px';
+}
+
+function onSelectionChange() {
+  if (selectionTimer) clearTimeout(selectionTimer);
+  selectionTimer = setTimeout(function () {
+    selectionTimer = 0;
+    updateSelectionBar();
+  }, 70);
+}
+
+function addHighlightFromSelection(sel, note) {
+  if (!readerCtx || !sel) return null;
+  const anchor = scrollAnchor();
+  const list = listAnnotations(app.state, readerCtx.bookId, readerCtx.editionId);
+  const existing = list.find(function (a) {
+    return a.chapter === readerCtx.n && a.paragraph === sel.paragraph && a.start === sel.start && a.end === sel.end;
+  });
+  let a = null;
+  if (existing) {
+    a = setAnnotationNote(app.state, existing.id, note || existing.note || '');
+  } else {
+    a = addAnnotation(app.state, {
+      bookId: readerCtx.bookId,
+      editionId: readerCtx.editionId,
+      chapter: readerCtx.n,
+      paragraph: sel.paragraph,
+      start: sel.start,
+      end: sel.end,
+      exact: sel.exact,
+      note: note || '',
+    });
+  }
+  if (!a) return null;
+  saveState(app.state);
+  rerenderChapterBody(anchor);
+  return a;
+}
+
+function noteSheetHtml(quote, note, locationLabel, isExisting) {
+  return '<div class="sheet-backdrop" data-action="close-sheet"></div>' +
+    '<section class="sheet sheet--note" role="dialog" aria-modal="true" aria-labelledby="sheet-title">' +
+      '<div class="sheet-grab" aria-hidden="true"></div>' +
+      '<div class="sheet-head">' +
+        '<h2 id="sheet-title">' + (isExisting ? '笔记与划线' : '写笔记') + '</h2>' +
+        '<button type="button" class="icon-btn" data-action="close-sheet" aria-label="关闭笔记">' + icon('close') + '</button>' +
+      '</div>' +
+      '<p class="sheet-sub">' + esc(locationLabel) + '</p>' +
+      '<div class="sheet-body">' +
+        '<blockquote class="note-quote">' + esc(quote) + '</blockquote>' +
+        '<textarea id="note-text" class="note-input" rows="4" maxlength="4000" placeholder="写点笔记（可留空，只保留划线）…" aria-label="笔记内容">' + esc(note) + '</textarea>' +
+        '<div class="note-actions">' +
+          '<button type="button" class="primary-cta note-save-btn" data-action="save-note">保存</button>' +
+          (isExisting ? '<button type="button" class="ghost-btn note-delete-btn" data-action="delete-note">删除这条划线</button>' : '') +
+        '</div>' +
+        '<p class="note-hint">笔记和划线只保存在本机，可通过「备份与恢复」导出 / 导入。</p>' +
+      '</div>' +
+    '</section>';
+}
+
+function openNoteSheet(selection, annotationId, returnTo) {
+  let quote = '';
+  let note = '';
+  let locationLabel = '';
+  let existing = null;
+  if (annotationId) {
+    existing = findAnnotation(app.state, annotationId);
+    if (!existing) { showToast('没有找到这条划线'); return; }
+    quote = existing.exact;
+    note = existing.note || '';
+    const b = findBook(existing.bookId);
+    const e = b ? findEdition(b, existing.editionId) : null;
+    const c = e ? e.chapters.find(function (x) { return x.n === existing.chapter; }) : null;
+    locationLabel = (b ? b.title : existing.bookId) + ' · ' + (c ? c.label + '　' + c.name : ('第 ' + existing.chapter + ' ' + (b ? bookUnit(b) : '章')));
+  } else if (selection) {
+    if (!readerCtx) return;
+    const b = findBook(readerCtx.bookId);
+    const e = b ? findEdition(b, readerCtx.editionId) : null;
+    const c = e ? e.chapters.find(function (x) { return x.n === readerCtx.n; }) : null;
+    quote = selection.exact;
+    locationLabel = (b ? b.title : '') + ' · ' + (c ? c.label + '　' + c.name : '');
+  } else {
+    return;
+  }
+  noteEditorState = { selection: selection || null, annotationId: annotationId || null, returnTo: returnTo || 'reader' };
+  pendingSelection = null;
+  hideSelectionBar();
+  clearNativeSelection();
+  showSheet('note', noteSheetHtml(quote, note, locationLabel, !!existing));
+  requestAnimationFrame(function () {
+    const ta = document.getElementById('note-text');
+    if (ta) ta.focus();
+  });
+}
+
+function saveNoteFromSheet() {
+  if (!noteEditorState) return;
+  const ta = document.getElementById('note-text');
+  const note = ta ? ta.value : '';
+  const editor = noteEditorState;
+  let saved = null;
+  if (editor.annotationId) {
+    const existing = findAnnotation(app.state, editor.annotationId);
+    if (!existing) { showToast('没有找到这条划线'); closeSheet(); return; }
+    saved = setAnnotationNote(app.state, editor.annotationId, note);
+    saveState(app.state);
+    const anchor = scrollAnchor();
+    if (readerCtx && readerCtx.bookId === existing.bookId && readerCtx.editionId === existing.editionId && readerCtx.n === existing.chapter) {
+      rerenderChapterBody(anchor);
+    }
+  } else if (editor.selection) {
+    saved = addHighlightFromSelection(editor.selection, note);
+  }
+  if (!saved) { showToast('保存失败，请重新选择文字'); return; }
+  noteEditorState = null;
+  if (editor.returnTo === 'annotations') {
+    openAnnotationsSheet();
+  } else {
+    closeSheet();
+  }
+  showToast(saved.note ? '笔记已保存' : (editor.annotationId ? '已清除笔记（保留划线）' : '已划线 · 可在「笔记与划线」中查看'));
+}
+
+function removeAnnotationAndRefresh(id, target) {
+  const a = findAnnotation(app.state, id);
+  if (!a) {
+    if (target === 'notes') openAnnotationsSheet(); else closeSheet();
+    return;
+  }
+  const sameChapter = !!(readerCtx && readerCtx.bookId === a.bookId && readerCtx.editionId === a.editionId && readerCtx.n === a.chapter);
+  const anchor = sameChapter ? scrollAnchor() : null;
+  if (removeAnnotation(app.state, id)) {
+    saveState(app.state);
+    if (sameChapter) rerenderChapterBody(anchor);
+    showToast('已删除划线');
+  }
+  noteEditorState = null;
+  if (target === 'notes') openAnnotationsSheet(); else closeSheet();
+}
+
+function openAnnotationsSheet() {
+  if (!readerCtx) return;
+  const book = findBook(readerCtx.bookId);
+  const edition = book ? findEdition(book, readerCtx.editionId) : null;
+  if (!book || !edition) return;
+  const list = listAnnotations(app.state, book.id, edition.id);
+  const rows = list.map(function (a) {
+    const ch = edition.chapters.find(function (c) { return c.n === a.chapter; });
+    const loc = ch ? ch.label + '　' + ch.name : '第 ' + a.chapter + ' ' + bookUnit(book);
+    return '<li class="annotation-item">' +
+      '<a class="annotation-main" href="' + readHash(book.id, edition.id, a.chapter, a.paragraph) + '">' +
+        '<span class="annotation-loc">' + esc(loc) + ' · 第 ' + (a.paragraph + 1) + ' 段</span>' +
+        '<span class="annotation-quote">' + esc(a.exact) + '</span>' +
+        (a.note ? '<span class="annotation-note">' + esc(a.note) + '</span>' : '') +
+      '</a>' +
+      '<div class="annotation-actions">' +
+        '<button type="button" class="ghost-btn annotation-btn" data-action="edit-note" data-id="' + esc(a.id) + '">' + (a.note ? '编辑笔记' : '写笔记') + '</button>' +
+        '<button type="button" class="bookmark-del" data-action="remove-annotation" data-id="' + esc(a.id) + '" aria-label="删除这条划线">' + icon('close') + '</button>' +
+      '</div>' +
+    '</li>';
+  }).join('');
+  showSheet('annotations',
+    '<div class="sheet-backdrop" data-action="close-sheet"></div>' +
+    '<section class="sheet sheet--annotations" role="dialog" aria-modal="true" aria-labelledby="sheet-title">' +
+      '<div class="sheet-grab" aria-hidden="true"></div>' +
+      '<div class="sheet-head">' +
+        '<h2 id="sheet-title">笔记与划线</h2>' +
+        '<button type="button" class="icon-btn" data-action="close-sheet" aria-label="关闭笔记与划线">' + icon('close') + '</button>' +
+      '</div>' +
+      '<p class="sheet-sub">' + esc(book.title) + ' · ' + esc(edition.name) + '</p>' +
+      '<div class="sheet-body">' +
+        (list.length
+          ? '<ol class="annotation-list">' + rows + '</ol>'
+          : '<p class="annotation-empty">还没有笔记或划线。在正文中选中文字，点「划线」或「写笔记」。</p>') +
+      '</div>' +
+    '</section>');
+}
+
 // ---------- 书签 / 备份与恢复 ----------
 
 function bookmarkParagraphs() {
@@ -1615,7 +2082,8 @@ function backupStats() {
     if (entry && Array.isArray(entry.read)) read += entry.read.length;
   }
   const marks = Array.isArray(app.state.bookmarks) ? app.state.bookmarks.length : 0;
-  return { read: read, marks: marks };
+  const annotations = Array.isArray(app.state.annotations) ? app.state.annotations.length : 0;
+  return { read: read, marks: marks, annotations: annotations };
 }
 
 function backupSheetHtml() {
@@ -1628,10 +2096,11 @@ function backupSheetHtml() {
         '<button type="button" class="icon-btn" data-action="close-sheet" aria-label="关闭备份与恢复">' + icon('close') + '</button>' +
       '</div>' +
       '<div class="sheet-body">' +
-        '<p class="backup-lead">阅读进度、已读标记与书签只保存在这台设备上。导出备份后，可在另一台设备（浏览器或原生 App）导入合并。</p>' +
+        '<p class="backup-lead">阅读进度、已读标记、书签与笔记/划线只保存在这台设备上。导出备份后，可在另一台设备（浏览器或原生 App）导入合并。</p>' +
         '<div class="settings-group">' +
           '<div class="setting-row"><span class="setting-label">已读章节</span><span class="backup-stat">' + stats.read + '</span></div>' +
           '<div class="setting-row"><span class="setting-label">书签</span><span class="backup-stat">' + stats.marks + '</span></div>' +
+          '<div class="setting-row"><span class="setting-label">笔记 / 划线</span><span class="backup-stat">' + stats.annotations + '</span></div>' +
         '</div>' +
         '<div class="settings-group settings-group--gap">' +
           '<button type="button" class="setting-row setting-row--action" data-action="export-backup">' +
@@ -1650,7 +2119,7 @@ function backupSheetHtml() {
           '<textarea id="backup-paste-text" class="backup-textarea" rows="4" placeholder="在这里粘贴备份的 JSON 文本"></textarea>' +
           '<button type="button" class="ghost-btn backup-import-btn" data-action="import-backup-text">导入这段备份</button>' +
         '</details>' +
-        '<p class="backup-note">导入只合并已读、阅读位置和书签，不会覆盖本机外观设置，也不会删除已有记录。</p>' +
+        '<p class="backup-note">导入只合并已读、阅读位置、书签与笔记/划线，不会覆盖本机外观设置，也不会删除已有记录；旧版（v1）备份仍可导入。</p>' +
       '</div>' +
     '</section>';
 }
@@ -1730,7 +2199,7 @@ function importBackupText(text) {
     saveState(app.state);
     closeSheet();
     onRoute();
-    showToast('已合并 · 新增 ' + stats.addedRead + ' 条已读、' + stats.addedBookmarks + ' 个书签');
+    showToast('已合并 · 新增 ' + stats.addedRead + ' 条已读、' + stats.addedBookmarks + ' 个书签、' + stats.addedAnnotations + ' 条笔记/划线');
   } catch (err) {
     showToast((err && err.message) || '备份文件格式不对');
   }
@@ -1768,6 +2237,7 @@ function flushReader() {
 
 function onScroll() {
   if (relationPopoverOpen) closeRelationPopover();
+  if (pendingSelection) hideSelectionBar();
   if (!readerCtx) return;
   updateProgressBar();
   if (scrollTimer) clearTimeout(scrollTimer);
@@ -1879,6 +2349,9 @@ function onRoute() {
   rateMenuOpen = false;
   if (relationPopoverOpen) closeRelationPopover();
   closeSheet();
+  pendingSelection = null;
+  hideSelectionBar();
+  clearNativeSelection();
   window.scrollTo(0, 0);
   document.body.dataset.view = route.name;
 
@@ -1929,7 +2402,7 @@ function onRoute() {
 }
 
 function onKeydown(e) {
-  if ((e.key === 'Enter' || e.key === ' ') && e.target && e.target.classList && e.target.classList.contains('xref')) {
+  if ((e.key === 'Enter' || e.key === ' ') && e.target && e.target.classList && (e.target.classList.contains('xref') || e.target.classList.contains('user-hl'))) {
     e.preventDefault();
     e.target.click();
     return;
@@ -1983,6 +2456,53 @@ function onClick(e) {
   if (actionEl) {
     const action = actionEl.getAttribute('data-action');
     if (action === 'close-sheet') { e.preventDefault(); closeSheet(); return; }
+    if (action === 'search') { e.preventDefault(); openSearchSheet(); return; }
+    if (action === 'annotations') { e.preventDefault(); openAnnotationsSheet(); return; }
+    if (action === 'open-note') {
+      e.preventDefault();
+      const id = actionEl.getAttribute('data-hl') || '';
+      if (id) openNoteSheet(null, id, 'reader');
+      return;
+    }
+    if (action === 'hl-only') {
+      e.preventDefault();
+      const sel = pendingSelection;
+      pendingSelection = null;
+      if (!sel) return;
+      const existing = listAnnotations(app.state, readerCtx.bookId, readerCtx.editionId).find(function (a) {
+        return a.chapter === readerCtx.n && a.paragraph === sel.paragraph && a.start === sel.start && a.end === sel.end;
+      });
+      hideSelectionBar();
+      clearNativeSelection();
+      if (existing) { showToast('这段文字已经划线'); return; }
+      const a = addHighlightFromSelection(sel, '');
+      if (a) showToast('已划线 · 可在「笔记与划线」中查看');
+      return;
+    }
+    if (action === 'hl-note') {
+      e.preventDefault();
+      const sel = pendingSelection;
+      pendingSelection = null;
+      if (!sel) return;
+      openNoteSheet(sel, null, 'reader');
+      return;
+    }
+    if (action === 'edit-note') {
+      e.preventDefault();
+      openNoteSheet(null, actionEl.getAttribute('data-id') || '', 'annotations');
+      return;
+    }
+    if (action === 'save-note') { e.preventDefault(); saveNoteFromSheet(); return; }
+    if (action === 'delete-note') {
+      e.preventDefault();
+      if (noteEditorState && noteEditorState.annotationId) removeAnnotationAndRefresh(noteEditorState.annotationId, noteEditorState.returnTo === 'annotations' ? 'notes' : 'close');
+      return;
+    }
+    if (action === 'remove-annotation') {
+      e.preventDefault();
+      removeAnnotationAndRefresh(actionEl.getAttribute('data-id') || '', 'notes');
+      return;
+    }
     if (action === 'settings') { e.preventDefault(); openSettingsSheet(); return; }
     if (action === 'toc') { e.preventDefault(); openTocSheet(); return; }
     if (action === 'bookmarks') { e.preventDefault(); openBookmarksSheet(); return; }
@@ -2255,6 +2775,7 @@ if (toastEl) {
   });
 }
 document.addEventListener('keydown', onKeydown);
+document.addEventListener('selectionchange', onSelectionChange);
 window.addEventListener('hashchange', onRoute);
 window.addEventListener('scroll', onScroll, { passive: true });
 window.addEventListener('resize', onResize, { passive: true });

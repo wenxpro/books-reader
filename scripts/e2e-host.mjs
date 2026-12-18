@@ -224,6 +224,37 @@ try {
   assert.equal(shelf.cardRadius, '14px')
   ok('主题桥与书架', `${shelf.cardCount} 本书 · ${shelf.dshTheme} · 卡片 ${shelf.cardBg} · 强调色 ${shelf.accent}`)
 
+  // ---------- 1b. 全文搜索 ----------
+  await readerValue(`(d) => { const b = d.querySelector('.shelf-search-btn'); if (!b) throw new Error('no search button'); b.click(); }`)
+  await waitReader('搜索面板打开', `(d) => !!d.getElementById('search-input') && !d.getElementById('sheet-root').hidden`)
+  await readerValue(`(d) => {
+    const input = d.getElementById('search-input');
+    input.value = '字字看来皆是血';
+    input.dispatchEvent(new d.defaultView.Event('input', { bubbles: true }));
+  }`)
+  const search = await waitReader('搜索结果', `(d) => {
+    const items = d.querySelectorAll('#search-results .search-item');
+    if (items.length !== 1) return null;
+    return { status: d.getElementById('search-status').textContent, text: items[0].textContent, marks: items[0].querySelectorAll('mark.search-hit').length };
+  }`)
+  assert.match(search.status, /找到 1 条结果/)
+  assert.ok(search.text.includes('红楼梦') && search.text.includes('字字看来皆是血'))
+  assert.ok(search.marks >= 1, '命中词应高亮')
+  ok('全文搜索', `${search.status} · 命中 ${search.marks} 处高亮`)
+  await readerValue(`(d) => { d.querySelector('#sheet-root [data-action="close-sheet"]').click(); }`)
+  await waitReader('搜索面板关闭', `(d) => d.getElementById('sheet-root').hidden`)
+
+  // ---------- 1c. DSH 内容目录切换入口 ----------
+  assert.equal(await rawEval(`!!document.querySelector('.dbr-source-toggle') && getComputedStyle(document.querySelector('.dbr-source-toggle')).display !== 'none'`), true, '书架视口应显示内容目录切换入口')
+  await rawEval(`document.querySelector('.dbr-source-toggle').click()`)
+  const switcherText = await waitFor('内容目录切换面板', () => rawEval(`(() => { const s = document.querySelector('.dbr-switcher'); return s ? s.innerText : null })()`))
+  assert.match(switcherText, /切换内容目录/)
+  assert.match(switcherText, /hongloumeng-mini/)
+  assert.match(switcherText, /保存并切换/)
+  await rawEval(`document.querySelector('.dbr-switcher-close').click()`)
+  await waitFor('内容目录切换面板关闭', () => rawEval(`!document.querySelector('.dbr-switcher')`))
+  ok('内容目录切换入口', '正常书架页可打开切换面板并显示当前目录/最近目录')
+
   // ---------- 2. 阅读页：红楼梦·卷首 + 跨书关联气泡 ----------
   await readerValue(`(d, w) => { w.location.hash = '#/read/hongloumeng/huijiao/1'; }`)
   await waitReader('卷首正文', `(d) => !!d.querySelector('.chapter-body') && d.querySelector('.chapter-body').textContent.includes('戚蓼生序')`)
@@ -247,6 +278,58 @@ try {
   assert.ok(reading.topBg.startsWith('rgba('), '阅读页顶栏应为毛玻璃半透明背景')
   assert.equal(reading.xrefs, 2, '卷首应渲染 2 处跨书关联标记')
   ok('卷首阅读页', `顶栏 ${reading.topBg} · xref ${reading.xrefs} · 正文 ${reading.textLen} 字`)
+
+  // ---------- 2a. 划线 / 笔记与备份入口 ----------
+  const beforeAnnotations = await readerValue(`(d, w) => { const s = JSON.parse(w.localStorage.getItem('books-zh:reader:v1') || '{}'); return Array.isArray(s.annotations) ? s.annotations.length : 0; }`)
+  await waitReader('可划线段落', `(d) => { const p = d.querySelector('.chapter-body p[data-p="4"]'); return !!p && p.textContent.includes('中京'); }`)
+  await readerValue(`(d) => {
+    const p = d.querySelector('.chapter-body p[data-p="4"]');
+    const walker = d.createTreeWalker(p, d.defaultView.NodeFilter.SHOW_TEXT);
+    let n;
+    while ((n = walker.nextNode())) {
+      const i = n.data.indexOf('中京');
+      if (i >= 0) {
+        const r = d.createRange(); r.setStart(n, i); r.setEnd(n, i + 2);
+        const s = d.defaultView.getSelection(); s.removeAllRanges(); s.addRange(r);
+        return true;
+      }
+    }
+    return false;
+  }`)
+  await sleep(350)
+  await readerValue(`(d) => { const bar = d.querySelector('.selection-bar'); if (!bar || bar.hidden) throw new Error('selection bar not shown'); bar.querySelector('[data-action="hl-only"]').click(); }`)
+  await waitReader('划线渲染', `(d) => { const m = d.querySelector('.chapter-body p[data-p="4"] mark.user-hl'); return !!m && m.textContent === '中京'; }`)
+  await readerValue(`(d) => {
+    const p = d.querySelector('.chapter-body p[data-p="5"]');
+    const walker = d.createTreeWalker(p, d.defaultView.NodeFilter.SHOW_TEXT);
+    let n;
+    while ((n = walker.nextNode())) {
+      const i = n.data.indexOf('着意于闺中');
+      if (i >= 0) {
+        const r = d.createRange(); r.setStart(n, i); r.setEnd(n, i + 5);
+        const s = d.defaultView.getSelection(); s.removeAllRanges(); s.addRange(r);
+        return true;
+      }
+    }
+    return false;
+  }`)
+  await sleep(350)
+  await readerValue(`(d) => { const bar = d.querySelector('.selection-bar'); if (!bar || bar.hidden) throw new Error('selection bar not shown'); bar.querySelector('[data-action="hl-note"]').click(); }`)
+  await waitReader('笔记编辑面板', `(d) => !!d.getElementById('note-text')`)
+  await readerValue(`(d) => { const ta = d.getElementById('note-text'); ta.value = 'E2E 笔记'; }`)
+  await readerValue(`(d) => { d.querySelector('.note-save-btn').click(); }`)
+  await waitReader('笔记保存并渲染', `(d) => { const m = d.querySelector('.chapter-body p[data-p="5"] mark.user-hl.has-note'); return !!m && m.textContent === '着意于闺中'; }`)
+  const annotationState = await readerValue(`(d, w) => { const s = JSON.parse(w.localStorage.getItem('books-zh:reader:v1') || '{}'); const list = Array.isArray(s.annotations) ? s.annotations : []; return { count: list.length, notes: list.map(a => a.note) }; }`)
+  assert.equal(annotationState.count, beforeAnnotations + 2, '应新增 2 条划线/笔记')
+  assert.ok(annotationState.notes.includes('E2E 笔记'))
+  await readerValue(`(d) => { d.querySelector('.note-top-btn').click(); }`)
+  const annSheetText = await waitReader('笔记与划线面板', `(d) => { const sheet = d.querySelector('#sheet-root .sheet--annotations'); return sheet ? sheet.innerText : null; }`)
+  assert.match(annSheetText, /笔记与划线/)
+  assert.match(annSheetText, /E2E 笔记/)
+  assert.match(annSheetText, /中京/)
+  ok('划线 / 笔记', `新增 2 条 · 笔记与划线面板可见`)
+  await readerValue(`(d) => { d.querySelector('#sheet-root [data-action="close-sheet"]').click(); }`)
+  await waitReader('笔记面板关闭', `(d) => d.getElementById('sheet-root').hidden`)
 
   // 点开关联气泡，确认看到一小段导读
   await readerValue(`(d) => { const mark = d.querySelector('mark.xref'); if (!mark) throw new Error('no xref'); mark.click(); }`)

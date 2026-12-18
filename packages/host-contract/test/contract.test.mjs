@@ -6,8 +6,8 @@ import { fileURLToPath } from 'node:url'
 
 import {
   CONTRACT, BOOKS_JSON_CONTRACT, ROUTE_PREFIX, READER_ENTRY, STATUS_ENTRY,
-  CONTENT_MANIFEST_CANDIDATES, CONTENT_MANIFEST_URL, CONTENT_RELATIONS_URL, EMBED_PROTOCOL,
-  isSafeContentPath, toContentPath, relationsPathForManifest,
+  CONTENT_MANIFEST_CANDIDATES, CONTENT_MANIFEST_URL, CONTENT_RELATIONS_URL, CONTENT_SEARCH_INDEX_URL, EMBED_PROTOCOL,
+  isSafeContentPath, toContentPath, relationsPathForManifest, searchIndexPathForManifest,
   validateLibrary, buildContentAllowList, validateHostManifest,
 } from '../index.js'
 
@@ -59,6 +59,7 @@ test('契约常量与地址保持一致', () => {
   assert.deepEqual([...CONTENT_MANIFEST_CANDIDATES], ['data/library.json', 'reader/data/library.json'])
   assert.equal(CONTENT_MANIFEST_URL, 'data/library.json')
   assert.equal(CONTENT_RELATIONS_URL, 'data/relations.json')
+  assert.equal(CONTENT_SEARCH_INDEX_URL, 'data/search-index.json')
   assert.equal(EMBED_PROTOCOL.contract, CONTRACT)
   assert.equal(EMBED_PROTOCOL.version, 1)
   assert.deepEqual(EMBED_PROTOCOL.attributes, {
@@ -83,11 +84,15 @@ test('isSafeContentPath / toContentPath：只接受内容目录内的安全相�
   assert.equal(toContentPath(null), null)
 })
 
-test('relationsPathForManifest：新旧内容布局都与 manifest 同目录', () => {
+test('relationsPathForManifest / searchIndexPathForManifest：新旧内容布局都与 manifest 同目录', () => {
   assert.equal(relationsPathForManifest('data/library.json'), 'data/relations.json')
   assert.equal(relationsPathForManifest('reader/data/library.json'), 'reader/data/relations.json')
   assert.equal(relationsPathForManifest('../elsewhere/library.json'), null)
   assert.equal(relationsPathForManifest('data/other.json'), null)
+  assert.equal(searchIndexPathForManifest('data/library.json'), 'data/search-index.json')
+  assert.equal(searchIndexPathForManifest('reader/data/library.json'), 'reader/data/search-index.json')
+  assert.equal(searchIndexPathForManifest('../elsewhere/library.json'), null)
+  assert.equal(searchIndexPathForManifest('data/other.json'), null)
 })
 
 test('validateLibrary：接受合法清单并报告结构问题', () => {
@@ -116,6 +121,7 @@ test('buildContentAllowList：只放行清单与声明的书稿/译文/书页链
   assert.deepEqual([...allow].sort(), [
     'data/library.json',
     'data/relations.json',
+    'data/search-index.json',
     '红楼梦/README.md',
     '红楼梦/脂评汇本/001-第一回.md',
     '红楼梦导读/正文/002-第一回精读一.md',
@@ -127,6 +133,7 @@ test('buildContentAllowList：只放行清单与声明的书稿/译文/书页链
   const legacy = buildContentAllowList(sampleLibrary(), 'reader/data/library.json')
   assert.ok(legacy.has('reader/data/library.json'))
   assert.ok(legacy.has('reader/data/relations.json'))
+  assert.ok(legacy.has('reader/data/search-index.json'))
 })
 
 test('reader-core host-manifest.json 符合契约且版本与包一致', () => {

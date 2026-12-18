@@ -83,6 +83,11 @@ window.__ModuleLoader__.load({
       sourceSaveFailed: '保存书库目录失败：',
       refresh: '刷新',
       refreshTitle: '刷新阅读器（重新加载当前书库）',
+      switchShort: '内容目录',
+      switchTitle: '切换内容目录',
+      switchApply: '保存并切换',
+      switchClose: '关闭',
+      switchEmpty: '暂无最近使用的目录',
     }
 
     const en = {
@@ -118,6 +123,11 @@ window.__ModuleLoader__.load({
       sourceSaveFailed: 'Could not save the library folder: ',
       refresh: 'Refresh',
       refreshTitle: 'Reload the reader with the current library',
+      switchShort: 'Folder',
+      switchTitle: 'Switch content folder',
+      switchApply: 'Save & switch',
+      switchClose: 'Close',
+      switchEmpty: 'No recent folders yet',
     }
 
     const messages = { zh, en }
@@ -319,6 +329,114 @@ window.__ModuleLoader__.load({
 .dbr-refresh:focus-visible {
   color: var(--dsw-alias-label-primary, #0f1115);
   opacity: 1;
+}
+.dbr-source-toggle {
+  position: absolute;
+  right: 14px;
+  bottom: 52px;
+  z-index: 2;
+  height: 30px;
+  padding: 0 12px;
+  border: 1px solid var(--dsw-alias-border-l2, rgba(0, 0, 0, .1));
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--dsw-specific-sidebar-fill, #f9fafb) 88%, transparent);
+  color: var(--dsw-alias-label-secondary, #61666b);
+  font-family: var(--dsw-font-family, sans-serif);
+  font-size: 11.5px;
+  line-height: 28px;
+  box-shadow: var(--dsw-shadow-lv1, 0 2px 6px rgba(0, 0, 0, .08));
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+  cursor: pointer;
+  opacity: .82;
+  transition: opacity .15s ease, color .15s ease;
+}
+.dbr-source-toggle:hover,
+.dbr-source-toggle:focus-visible {
+  color: var(--dsw-alias-label-primary, #0f1115);
+  opacity: 1;
+}
+.dbr-switcher {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background: color-mix(in srgb, var(--dsw-alias-bg-base, #ffffff) 58%, transparent);
+  -webkit-backdrop-filter: blur(4px);
+  backdrop-filter: blur(4px);
+}
+.dbr-switcher-card {
+  width: min(520px, 100%);
+  max-height: 100%;
+  overflow: auto;
+  padding: 16px 18px 14px;
+  border: 1px solid var(--dsw-alias-border-l2, rgba(0, 0, 0, .1));
+  border-radius: var(--dsw-radius-panel, 18px);
+  background: var(--dsw-alias-bg-layer-2, #ffffff);
+  color: var(--dsw-alias-label-primary, #0f1115);
+  box-shadow: var(--dsw-shadow-lv3, 0 8px 30px rgba(0, 0, 0, .14));
+  font-family: var(--dsw-font-family, -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif);
+}
+.dbr-switcher-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 6px;
+}
+.dbr-switcher-title {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 650;
+  line-height: 1.4;
+}
+.dbr-switcher-close {
+  flex: 0 0 auto;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  color: var(--dsw-alias-label-secondary, #61666b);
+  font-size: 20px;
+  line-height: 1;
+  cursor: pointer;
+}
+.dbr-switcher-close:hover,
+.dbr-switcher-close:focus-visible {
+  background: var(--dsw-alias-interactive-bg-hover, rgba(0, 0, 0, .06));
+  color: var(--dsw-alias-label-primary, #0f1115);
+}
+.dbr-switcher-current {
+  margin: 0 0 10px;
+  color: var(--dsw-alias-label-secondary, #61666b);
+  font-size: 12px;
+  line-height: 1.55;
+  word-break: break-all;
+}
+.dbr-switcher-recent {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 12px;
+}
+.dbr-switcher-label {
+  color: var(--dsw-alias-label-tertiary, #81858c);
+  font-size: 11.5px;
+}
+.dbr-switcher-empty {
+  color: var(--dsw-alias-label-tertiary, #81858c);
+  font-size: 11.5px;
+}
+.dbr-source-recent-item.is-current {
+  border-color: var(--dsw-alias-border-selected, var(--dsw-alias-link, #4176e6));
+  color: var(--dsw-alias-link, #4176e6);
+  font-weight: 600;
+}
+.dbr-switcher .dbr-source-status {
+  margin: 10px 0 0;
 }
 `
 
@@ -805,8 +923,161 @@ window.__ModuleLoader__.load({
      * 仅在主区选中 books-reader 时显示；隐藏时保持 iframe 挂载，朗读/阅读状态不丢。
      * 外部内容目录未配置/无效时，在原位置显示目录选择引导。
      */
+    /**
+     * 正常书架页上的「内容目录」切换面板：
+     * 展示当前目录、最近使用的目录（来自 source store 的 localStorage 列表）、
+     * 原生目录选择与手动路径输入；切换成功后由 source.applyBooksDir 写入 DSH 配置并递增 revision。
+     */
+    function SourceSwitcher({ source, state, t, onClose }) {
+      const tr = typeof t === 'function' ? t : makeTranslator('zh')
+      const info = state && state.info
+      const currentDir = (info && info.booksDir) || ''
+      const [draft, setDraft] = React.useState(() => currentDir)
+      const [busy, setBusy] = React.useState(false)
+      const [message, setMessage] = React.useState('')
+      const alive = React.useRef(true)
+
+      React.useEffect(() => () => { alive.current = false }, [])
+      React.useEffect(() => { if (currentDir) setDraft(currentDir) }, [currentDir])
+
+      const recent = (typeof source.getRecent === 'function' ? source.getRecent() : [])
+      const finish = () => { if (alive.current) setBusy(false) }
+      const close = () => { if (typeof onClose === 'function') onClose() }
+
+      const runApply = (value) => {
+        if (busy) return
+        setBusy(true)
+        setMessage('')
+        Promise.resolve()
+          .then(() => source.applyBooksDir(value))
+          .then(() => { if (!alive.current) return; finish(); close() })
+          .catch((err) => {
+            if (!alive.current) return
+            setBusy(false)
+            setMessage(sourceErrorMessage(err, tr))
+          })
+      }
+
+      const onChoose = () => {
+        if (busy) return
+        setBusy(true)
+        setMessage('')
+        Promise.resolve()
+          .then(() => source.pickDirectory())
+          .then((picked) => {
+            if (!alive.current) return undefined
+            if (picked === null || picked === undefined || picked === '') {
+              setBusy(false)
+              return undefined
+            }
+            setDraft(String(picked))
+            return source.applyBooksDir(picked).then(() => {
+              if (!alive.current) return
+              finish()
+              close()
+            }).catch((err) => {
+              if (!alive.current) return
+              setBusy(false)
+              setMessage(sourceErrorMessage(err, tr))
+            })
+          })
+          .catch((err) => {
+            if (!alive.current) return
+            setBusy(false)
+            if (err && err.code === 'picker-unavailable') setMessage(tr('sourcePickUnavailable'))
+            else setMessage(tr('sourcePickFailed') + (err && err.message ? err.message : String(err || '')))
+          })
+      }
+
+      const recentNodes = recent.length
+        ? recent.map((dir) => {
+            const active = dir === currentDir
+            return h('button', {
+              type: 'button',
+              className: 'dbr-source-recent-item' + (active ? ' is-current' : ''),
+              key: 'switch-recent:' + dir,
+              title: dir,
+              disabled: busy,
+              'aria-current': active ? 'true' : 'false',
+              onClick: () => {
+                if (busy) return
+                if (active) { close(); return }
+                setDraft(dir)
+                runApply(dir)
+              },
+            }, dir)
+          })
+        : [h('span', { className: 'dbr-switcher-empty', key: 'switch-empty' }, tr('switchEmpty'))]
+
+      return h('div', {
+        className: 'dbr-switcher',
+        role: 'dialog',
+        'aria-modal': 'true',
+        'aria-label': tr('switchTitle'),
+        onClick: (event) => { if (event.target === event.currentTarget) close() },
+      },
+        h('div', { className: 'dbr-switcher-card' },
+          h('div', { className: 'dbr-switcher-head' },
+            h('h3', { className: 'dbr-switcher-title' }, tr('switchTitle')),
+            h('button', {
+              type: 'button',
+              className: 'dbr-switcher-close',
+              'aria-label': tr('switchClose'),
+              title: tr('switchClose'),
+              disabled: busy,
+              onClick: close,
+            }, '×'),
+          ),
+          currentDir
+            ? h('p', { className: 'dbr-switcher-current', title: currentDir }, tr('sourceCurrent') + currentDir)
+            : null,
+          h('div', { className: 'dbr-switcher-recent' },
+            h('span', { className: 'dbr-switcher-label' }, tr('sourceRecent')),
+            ...recentNodes,
+          ),
+          h('div', { className: 'dbr-source-field' },
+            h('input', {
+              className: 'dbr-source-input',
+              type: 'text',
+              value: draft,
+              placeholder: tr('sourcePlaceholder'),
+              'aria-label': tr('sourceFieldLabel'),
+              disabled: busy,
+              spellCheck: false,
+              autoComplete: 'off',
+              onChange: (event) => setDraft(event && event.target ? event.target.value : ''),
+              onKeyDown: (event) => {
+                if (event && event.key === 'Enter') {
+                  if (typeof event.preventDefault === 'function') event.preventDefault()
+                  runApply(draft)
+                }
+              },
+            }),
+          ),
+          h('div', { className: 'dbr-source-actions' },
+            h('button', {
+              type: 'button',
+              className: 'dbr-source-btn',
+              disabled: busy,
+              onClick: onChoose,
+            }, busy ? tr('sourceWorking') : tr('sourceChoose')),
+            h('button', {
+              type: 'button',
+              className: 'dbr-source-btn dbr-source-btn--primary',
+              disabled: busy || !String(draft || '').trim(),
+              onClick: () => runApply(draft),
+            }, busy ? tr('sourceWorking') : tr('switchApply')),
+          ),
+          message
+            ? h('p', { className: 'dbr-source-status dbr-source-status--error', role: 'status' }, message)
+            : null,
+        ),
+      )
+    }
+
     function BooksViewport({ viewport, source, t, usePanelInfo }) {
       const [rect, setRect] = React.useState(() => viewport.get())
+      const [switcherOpen, setSwitcherOpen] = React.useState(false)
       const frameRef = React.useRef(null)
       React.useEffect(() => viewport.subscribe(() => setRect(viewport.get())), [viewport])
       const sourceState = useSourceState(source)
@@ -865,6 +1136,22 @@ window.__ModuleLoader__.load({
             refreshReaderFrame(frameRef.current)
           },
         }, tr('refresh')))
+        children.push(h('button', {
+          type: 'button',
+          className: 'dbr-source-toggle',
+          title: tr('switchTitle'),
+          'aria-label': tr('switchTitle'),
+          'aria-expanded': switcherOpen ? 'true' : 'false',
+          onClick: () => setSwitcherOpen((open) => !open),
+        }, tr('switchShort')))
+        if (switcherOpen) {
+          children.push(h(SourceSwitcher, {
+            source,
+            state: sourceState,
+            t: tr,
+            onClose: () => setSwitcherOpen(false),
+          }))
+        }
       }
 
       return h(
@@ -945,6 +1232,7 @@ window.__ModuleLoader__.load({
     exports.BooksIcon = BooksIcon
     exports.PanelPlaceholder = PanelPlaceholder
     exports.BooksViewport = BooksViewport
+    exports.SourceSwitcher = SourceSwitcher
     exports.BooksSourceConfig = BooksSourceConfig
     exports.SourcePanel = SourcePanel
     exports.createViewportStore = createViewportStore

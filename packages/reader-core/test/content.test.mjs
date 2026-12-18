@@ -452,7 +452,7 @@ test('state: 备份导出 / 校验 / 导入合并（不覆盖本机设置与已�
   // 备份里不含外观设置与离线缓存，带格式与版本号
   const backup = buildBackup(a, Date.UTC(2026, 11, 18, 12, 0, 0));
   assert.equal(backup.format, BACKUP_FORMAT);
-  assert.equal(backup.version, 1);
+  assert.equal(backup.version, 2);
   assert.equal(backup.exportedAt, '2026-12-18T12:00:00.000Z');
   assert.deepEqual(backup.progress['hongloumeng:huijiao'].read, [1, 2]);
   assert.equal(backup.bookmarks.length, 1);
@@ -463,7 +463,7 @@ test('state: 备份导出 / 校验 / 导入合并（不覆盖本机设置与已�
   // 非法输入
   assert.throws(() => parseBackup('{bad'), /JSON/);
   assert.throws(() => parseBackup({ format: 'other' }), /不是/);
-  assert.throws(() => parseBackup({ format: BACKUP_FORMAT, version: 2 }), /版本/);
+  assert.throws(() => parseBackup({ format: BACKUP_FORMAT, version: 3 }), /版本/);
 
   // 另一台设备：已有自己的设置、已读与书签
   const b = emptyState();

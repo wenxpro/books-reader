@@ -284,6 +284,12 @@ test('提交的夹具模式：服务端只托管 reader-core 资源与白名单�
   assert.equal((await libRes.json()).books.length, 2)
   const relRes = await resource(new Request('http://host/books-reader/reader/data/relations.json'))
   assert.equal((await relRes.json()).relations.length, 2)
+  const indexRes = await resource(new Request('http://host/books-reader/reader/data/search-index.json'))
+  assert.equal(indexRes.status, 200)
+  assert.match(indexRes.headers.get('content-type'), /application\/json/)
+  const searchIndex = await indexRes.json()
+  assert.equal(searchIndex.books.length, 2)
+  assert.ok(searchIndex.books.some((book) => book.id === 'hongloumeng'))
 
   const chapterUrl = 'http://host/books-reader/' + encodeURIComponent('红楼梦') + '/' + encodeURIComponent('脂评汇本') + '/' + encodeURIComponent('001-卷首.md')
   const chapter = await resource(new Request(chapterUrl))

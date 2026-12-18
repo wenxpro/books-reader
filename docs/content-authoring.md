@@ -18,7 +18,8 @@
 ├── links/                    跨书关联源数据（*.jsonl 每行一条，或 *.json）
 └── data/                     生成物（勿手改）
     ├── library.json          阅读器清单（章节、链接、统计）
-    └── relations.json        校验并解析后的跨书关联
+    ├── relations.json        校验并解析后的跨书关联
+    └── search-index.json     全文搜索索引（按段落文本；阅读器打开搜索时按需加载）
 ```
 
 - 顶层只有带 `book.json` 的目录会被识别为书；`data/`、`links/`、`reader/`、`node_modules/`、`skills/`、`原文/` 与隐藏目录会被跳过。
@@ -153,10 +154,12 @@ node packages/reader-core/tools/build-data.mjs --root <content-dir>
 ```
 
 - 在 `books-reader` 仓库根目录执行；`--root` 可指向任意内容目录（也可写 `--root=<dir>`）。
-- 成功会写入 `<content-dir>/data/library.json` 与 `relations.json`，并打印每本书的章节数与总字数、关联条数。
+- 成功会写入 `<content-dir>/data/library.json`、`relations.json` 与 `search-index.json`，并打印每本书的章节数、总字数、关联条数与搜索索引状态。
 - 任何结构错误（缺 book.json 字段、章节编号不连续、缺 H1、白话段落数不一致、锚点越界/匹配不到/多处匹配、JSON 语法错误、ID 重复等）都会以非零退出码终止，不写入半成品。
 - `library.json` 里每章记录 `n / label / name / file`（有白话时增加 `plainFile`）；`file`/`plainFile` 是相对阅读器入口的 `../<内容目录内路径>`，由服务端映射到内容文件，不要手改这些路径。
 - 清单另记录每版 `chapterCount`、`totalChars`（汉字数）与每 10 章一组的 `groups`。
+- `search-index.json` 结构为 `{ version: 1, generatedAt, books: [{ id, title, editions: [{ id, name, chapters: [{ n, label, name, paragraphs: [...] }] }] }] }`：只保存解析后的段落原文与定位信息，不保存 Markdown 标记/白话/关联；阅读器在书架点击搜索时按需加载，通过 `searchContent()` 做忽略大小写的多词 AND 子串搜索（空格分隔多个词），点击结果跳到对应章节段落。索引大小约等于正文段落文本量，静态托管可开启 gzip/brotli。
+- 缺少 `search-index.json` 时阅读器仍可正常阅读与关联，只是搜索面板提示索引不可用；重新运行 `build-data` 即可生成。
 
 ## 7. 本地预览与各端使用
 
@@ -166,7 +169,7 @@ node packages/reader-core/server.mjs --content <content-dir> --port 8787
 # 或：BOOKS_DIR=<content-dir> PORT=8787 node packages/reader-core/server.mjs
 ```
 
-- `server.mjs` 与 DSH 服务端使用同一套 `host-contract` 校验与白名单：只放行清单/关联、章节、白话与 `book.json.links` 声明的文件；路径穿越、符号链接逃逸与未声明文件返回 404。
+- `server.mjs` 与 DSH 服务端使用同一套 `host-contract` 校验与白名单：只放行清单/关联/搜索索引、章节、白话与 `book.json.links` 声明的文件；路径穿越、符号链接逃逸与未声明文件返回 404。
 - **DSH 插件**：设置里的「书库目录 / `booksDir`」指向 `<content-dir>` 根目录；`/books` 命令与 `data/library.json` 自动识别新布局与旧 `reader/data/library.json` 布局。
 - **原生 App**：在 `apps/mobile` 执行 `node scripts/build-web.mjs --content <content-dir>`（或 `BOOKS_DIR=<content-dir>`）生成 `www/` 后再 `cap sync`/打包。
 - **独立静态站**：把 `reader-core` 运行时放到 `/reader/`，把内容目录放到站点根（内容 `data/` 与书目录）；阅读器通过相对 URL `data/library.json`、`data/relations.json` 与 `../<内容路径>` 取内容。
@@ -192,6 +195,12 @@ BOOKS_DIR=<content-dir> node --test packages/reader-core/test/content.test.mjs
 
 `content.test.mjs` 会校验清单结构、`book.json` 与清单一致、每章 H1 与清单一致、全部章节可解析出非空段落、白话逐段对应、跨书关联两端文本与 `exact` 切片、朗读跳过脂批、PWA/Service Worker 预缓存清单等。
 
+## 9.1 阅读器内置能力（与内容相关）
+
+- **全文搜索**：书架页头的搜索按钮打开搜索面板，输入关键词按段落检索（多词 AND、忽略大小写）；结果按书/版本/章节/段落展示摘要并高亮命中词，点击跳到对应章节段落。索引由 `build-data` 生成到 `data/search-index.json`。
+- **笔记 / 划线**：在原文或对照的原文段落中选中文字，浮条提供「划线」（高亮选中文字）与「写笔记」（高亮并写笔记）；点击已划线段落可编辑笔记或删除划线。阅读页顶栏的笔记按钮列出当前书的全部笔记/划线，点击跳转、编辑或删除。笔记与划线按书/版本/章节/段落下标与字符区间保存，不改动内容目录。
+- **备份与恢复（v2）**：备份文件在原有进度、阅读位置、书签之外增加 `annotations` 数组；导入时按 id 合并，同一 id 取 `updatedAt` 较新者。旧版 v1 备份（没有 `annotations`）仍可导入，按空数组处理；当前设备的外观设置、离线缓存标记与已有继续阅读位置仍不会被覆盖。
+
 ## 10. 常见问题
 
 | 现象 | 原因 / 处理 |
@@ -203,6 +212,7 @@ BOOKS_DIR=<content-dir> node --test packages/reader-core/test/content.test.mjs
 | 关联报错「找不到片段/匹配多处/越界」 | 段落下标或 `exact` 过期；修正 `links/` 中的锚点并补 `prefix`/`suffix` 直到唯一匹配。 |
 | 书页链接 404 或说明链接打不开 | `links[].href` 未以 `../` 开头、指向内容目录外，或文件不存在；服务端只放行声明过的文件。 |
 | 服务端返回 503 | `booksDir` / `--content` 未配置或内容目录无效（缺 `data/library.json` 或清单校验失败）；先用 `build-data` 修好清单。 |
+| 搜索提示索引不可用或没结果 | 内容目录缺 `data/search-index.json`：运行 `build-data` 重新生成；确认 `data/` 下已生成且服务端可访问 `reader/data/search-index.json`。 |
 | 中文路径不能访问 | 不需要手工转义；阅读器用 `new URL()` 自动编码。文件名避免 `?`、`#`、反斜杠与空字节。 |
 
 ## 11. 与宿主契约的关系

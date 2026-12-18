@@ -26,7 +26,7 @@ books-reader/
 │   └── mobile/                       原生 App（Capacitor 7，iOS/Android，原生后台 TTS）
 ├── fixtures/hongloumeng-mini/        示例内容目录：红楼梦·卷首 + 一小段导读 + 2 条关联
 ├── docs/
-│   ├── content-authoring.md          内容目录与书稿格式规范（book.json / 章节 / 白话 / links）
+│   ├── content-authoring.md          内容目录与书稿格式规范（book.json / 章节 / 白话 / links / search-index / 笔记备份）
 │   ├── host-contract.md              契约、路由/白名单、状态 API、嵌入协议
 │   └── host-seams.md                 DSH 宿主接缝登记（0.1.x 实测记录 + 0.2.0 说明）
 ├── scripts/                          sync-core、validate、precommit、smoke、e2e-host、release 校验
@@ -58,6 +58,13 @@ books-reader/
 | 宿主契约 | `packages/host-contract` 单一契约；`/books-reader/__dsh/status`、`/books --json`、`library.json` 校验、`books-reader-host/1` postMessage 协议 |
 | 刷新 | 客户端发 `{source:'books-reader-host', type:'refresh'}`；reader-core 宿主桥 `location.reload()` 保留 hash，加载完成回发 `ready` |
 | 统一版本/发布 | 四个包同版本；`scripts/sync-core.mjs` 在 pretest/prepack/CI 生成 server 内置运行时；单 tag 产出四个 tarball |
+
+## 阅读功能（reader-core）
+
+- **全文搜索**：`build-data` 同时生成 `<内容目录>/data/search-index.json`；书架页头搜索按钮打开面板，按空格分隔多词 AND 检索全书段落，结果高亮命中词，点击跳到对应章节段落（`?p=`）。
+- **笔记与划线**：原文/对照的原文段落中选中文字，浮条可「划线」或「写笔记」；已划线段落可点击编辑/删除；阅读页顶栏「笔记与划线」面板列出当前书条目并可跳转、编辑或删除。
+- **备份与恢复 v2**：备份 JSON 在进度/书签之外包含 `annotations`（按 id 合并，同 id 取较新）；v1 旧备份仍可导入。
+- **DSH 多内容目录切换**：书架视口右下角「内容目录」按钮打开切换面板，列出当前目录、最近使用的目录（最多 5 个）、支持原生目录选择与手动输入路径；切换后通过 DSH 配置写入并自动重载阅读器。
 
 ## 本地预览（独立 Web / 手机）
 

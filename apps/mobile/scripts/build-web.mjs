@@ -48,6 +48,8 @@ const manifestRel = await findManifestPath();
 const manifestPath = path.join(CONTENT, ...manifestRel.split('/'));
 const relationsRel = path.posix.join(path.posix.dirname(manifestRel), 'relations.json');
 const relationsPath = path.join(CONTENT, ...relationsRel.split('/'));
+const searchRel = path.posix.join(path.posix.dirname(manifestRel), 'search-index.json');
+const searchPath = path.join(CONTENT, ...searchRel.split('/'));
 const manifest = JSON.parse(await readFile(manifestPath, 'utf8'));
 const errors = validateLibrary(manifest);
 if (errors.length) throw new Error('内容清单无效：' + errors.slice(0, 3).join('；'));
@@ -75,6 +77,11 @@ if (await exists(relationsPath)) {
   await cp(relationsPath, path.join(WWW, 'reader', 'data', 'relations.json'));
 } else {
   await writeFile(path.join(WWW, 'reader', 'data', 'relations.json'), JSON.stringify({ relations: [] }) + '\n');
+}
+if (await exists(searchPath)) {
+  await cp(searchPath, path.join(WWW, 'reader', 'data', 'search-index.json'));
+} else {
+  console.warn('警告：内容目录缺少 data/search-index.json（搜索不可用）；请先运行 build-data 重新生成。');
 }
 
 // 3) 书稿（原文 + 白话 + 导读正文）与书页链接目标

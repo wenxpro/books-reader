@@ -11,9 +11,10 @@ style.css                基础布局与组件样式
 theme-ios.css            iOS 外观唯一来源（html[data-ios-theme]，light / white / dark）
 host/                    DSH 嵌入模式：dsh-base.css（布局/隐藏项）、dsh-final.css（派生变量）、dsh-embed.js（宿主主题桥）
 host-manifest.json       宿主契约（books-reader-host/1）：入口、宿主模式资源顺序、内容 URL 与嵌入协议
+lib/search.js            全文搜索纯函数（多词 AND、摘要、命中高亮）
 sw.js / manifest.webmanifest / icons   独立 PWA 外壳
 server.mjs               本地预览 / 局域网静态服务（--content <内容目录>，依赖 host-contract 校验白名单）
-tools/build-data.mjs     从内容目录生成 data/library.json 与 data/relations.json
+tools/build-data.mjs     从内容目录生成 data/library.json、data/relations.json 与 data/search-index.json
 test/                    路由/状态/Markdown/TTS/主题宿主/协议/夹具测试 + content.test.mjs（设置 BOOKS_DIR 时跑完整书稿校验）
 vendor/capacitor.js      原生 App 桥接（Capacitor）
 ```
@@ -52,7 +53,9 @@ node tools/build-data.mjs --root <内容目录>
 - 章节：`<书目录>/<版本 dir>/NNN-<说明>.md`，首行 `# 第N<unit>　标题`（或 `# 卷首　…`）；`000-` 文件不进入清单；
 - 白话：`<书目录>/<plainDir>/<版本 dir>/` 下同名文件；H1 与段落数须与原文逐段一致；
 - 关联：`<内容目录>/links/*.jsonl|json`；构建时解析 `exact` 锚点并校验；
-- 输出 `<内容目录>/data/library.json` 与 `data/relations.json`，其中 `file` / `plainFile` 为 `../<内容目录内路径>`。
+- 输出 `<内容目录>/data/library.json`、`data/relations.json` 与 `data/search-index.json`（全文搜索索引），其中 `file` / `plainFile` 为 `../<内容目录内路径>`。
+
+阅读器还提供：书架页头全文搜索（按需加载 `search-index.json`）、正文选区「划线/写笔记」（顶栏「笔记与划线」列表管理）、备份 v2（`annotations`，兼容 v1 备份）。
 
 ## 宿主模式与协议
 
