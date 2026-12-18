@@ -2786,9 +2786,18 @@ window.addEventListener('scroll', onScroll, { passive: true });
 window.addEventListener('resize', onResize, { passive: true });
 
 // 软键盘弹出时缩小固定定位抽屉的可视区域，让搜索框与结果停在键盘上方
+// 来源一：visualViewport（iOS / 浏览器）；来源二：Android 原生 IME insets 桥（edge-to-edge 覆盖式键盘）
+let nativeKeyboardInset = 0;
+window.__setKeyboardInset = function (px) {
+  const n = Number(px);
+  if (!Number.isFinite(n)) return;
+  nativeKeyboardInset = Math.max(0, Math.round(n));
+  syncKeyboardInset();
+};
 function syncKeyboardInset() {
   const vv = window.visualViewport;
-  const inset = vv ? Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop)) : 0;
+  const viewportInset = vv ? Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop)) : 0;
+  const inset = Math.max(viewportInset, nativeKeyboardInset);
   document.documentElement.style.setProperty('--keyboard-inset', inset + 'px');
 }
 syncKeyboardInset();

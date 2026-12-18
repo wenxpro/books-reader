@@ -52,6 +52,10 @@ test('搜索框焦点落在圆角容器上，输入框不叠全局 focus-visible
   assert.ok(focusAt >= 0, 'openSearchSheet 应聚焦搜索输入框')
   assert.ok(focusAt < block.indexOf('requestAnimationFrame'), '搜索输入框应在 rAF 前同步聚焦（iOS 键盘）')
   assert.match(app, /visualViewport\.addEventListener\('resize', syncKeyboardInset\)/)
+  assert.match(app, /window\.__setKeyboardInset = function/)
+  const mainActivity = readFileSync(path.resolve(CORE, '..', '..', 'apps', 'mobile', 'android', 'app', 'src', 'main', 'java', 'com', 'bookszh', 'reader', 'MainActivity.java'), 'utf8')
+  assert.match(mainActivity, /WindowInsetsCompat\.Type\.ime\(\)/)
+  assert.match(mainActivity, /__setKeyboardInset/)
 })
 
 test('DSH 嵌入布局只放在 host/dsh-base.css 与 host/dsh-final.css，并由 data-dsh-embed 限定', () => {
