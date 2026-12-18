@@ -57,7 +57,7 @@ node tools/build-data.mjs --root <内容目录>
 
 阅读器还提供：书架页头全文搜索（按需加载 `search-index.json`）、正文选区「划线/写笔记」（顶栏「笔记与划线」列表管理）、备份 v2（`annotations`，兼容 v1 备份）。
 
-> 下一步交互与构建调整（改为显式点击「划线」进入划线模式、引入 Vite 构建、样式组件方案待讨论）见 [`docs/reader-next.md`](../../docs/reader-next.md)；当前行为仍以本文为准。
+> 下一步交互与构建调整（改为显式点击「划线」进入划线模式、Vite + Vue 3 + Vant 4 技术栈）见 [`docs/reader-next.md`](../../docs/reader-next.md)；当前行为仍以本文为准。
 
 ## 宿主模式与协议
 

@@ -56,8 +56,8 @@
 
 ### 结论
 
-- 引入 Vite 作为 `packages/reader-core` 的构建工具（开发与打包），替代当前「零构建静态文件直接发布」的方式。
-- 本轮仅确定 Vite 构建链路；是否引入 Vue / React 等框架及样式组件库，待 §3 讨论后再定。第一阶段保持原生 JS + CSS 变量，不改变阅读器功能与 DOM 结构。
+- 引入 Vite 作为 `packages/reader-core` 的构建工具（开发与打包），替代当前「零构建静态文件直接发布」的方式；组件栈同步定为 **Vue 3 + Vant 4**（见 §3）。
+- 迁移分阶段：先让现有页面通过 Vite + Vue 3 构建并保持行为等价，再逐步用 Vue 组件与 Vant 4 替换现有 HTML 模板 / 抽屉 / 设置列表；阅读正文与选区逻辑仍保留原生 DOM 能力。
 
 ### 必须保持的契约（硬约束）
 
@@ -92,26 +92,24 @@
 - 原生 App 打包目录与 DSH 内置运行时不同步；
 - 与划线交互重构并行时需分阶段回归：先保证行为等价，再改交互。
 
-## 3. 样式与组件方案（待讨论，未定）
+## 3. 样式与组件方案（已定：Vue 3 + Vant 4，待实现）
 
 - 现状：原生 CSS + 设计令牌（`style.css`、`theme-ios.css`、`host/dsh-*.css`），组件为 HTML 模板 + 原生事件，无框架 / UI 库依赖。
-- 已定：引入 Vite 构建（§2）。
-- **未定**：是否引入组件库 / 前端框架、选哪一套；先讨论再决定是否引入组件层。
-- 讨论维度：
-  - 移动端触摸、软键盘、选区与原生输入体验（iPad / Android 真机一致性）；
-  - 与现有 iOS 主题令牌、DSH 宿主令牌的适配成本和样式覆盖量；
-  - 包体积与首屏启动（内置 WebView、DSH iframe、PWA 离线）；
-  - 组件粒度与长期维护性（搜索、抽屉、设置列表、阅读控件等）；
-  - 测试、依赖与发布复杂度（四包同版本、Capacitor 与宿主嵌入）。
-- 候选方向（仅记录，未选型）：
-  1. 保持原生 CSS / JS，只引入 Vite 打包，自建轻量组件 / 模板；
-  2. Vite + Vue 3 + 移动端组件库（如 Vant），按需覆盖主题令牌；
-  3. Vite + React + 移动端组件库；
-  4. Web Components 组件层（框架无关，便于嵌入）；
-  5. 继续手写 CSS 与 HTML，不引入组件库。
-- 决策时点：先完成划线模式改造与 Vite-only 迁移（行为等价），再根据实际痛点决定是否引入框架 / 组件库。
+- **已定选型**：Vite + **Vue 3 + Vant 4**。
+- **Vant 4 是否还需要额外引入移动端组件**：不需要。Vant 4 包本身已包含移动端组件（SearchBar、Popup、ActionSheet、Dialog、Cell / List、Field、Button 等）与 `van-icon` 图标，没有单独的「移动端组件包」或图标包。运行时依赖 `vue` + `vant`；Vite 构建还需要 `vite`、`@vitejs/plugin-vue`。
+- **样式引入方式**（实现时二选一）：
+  - 完整引入：`import 'vant/lib/index.css'`，简单直接，CSS 体积略大；
+  - 按需引入（Vant 4 推荐）：`unplugin-vue-components` + `@vant/auto-import-resolver`，在 `.vue` 模板中使用组件时自动引入组件与样式。如还要自动导入函数式 API，可再加 `unplugin-auto-import`；注意 `showToast / showDialog / showNotify / showImagePreview` 等函数式组件的样式不会被组件解析器自动引入，需要单独 `import 'vant/es/toast/style'` 等。项目现有自绘 Toast / 抽屉可优先保留或后续统一，避免重复体系。
+- **主题适配**：用 Vant `ConfigProvider` 与 `--van-*` CSS 变量映射到现有 iOS / DSH 设计 token，不引入第二套视觉风格。
+- **移动端适配**：Vant 4 默认使用 375 设计宽度的 px 样式；项目现有响应式布局、`env(safe-area-inset-*)` 与 `--keyboard-inset` 继续复用。**默认不引入** `postcss-px-to-viewport` / rem 适配，避免影响现有 px 响应式布局与 iPad 宽屏；确需缩放时再单独评估。
+- **路由与状态**：Vue Router、Pinia 不是 Vant 必需依赖；现有 hash 路由与状态模块可先保留，后续按组件化需要再决定是否引入。
+- **约束**：Vant 默认样式需通过 token 覆盖，保持独立 Web / DSH / iOS 外观一致；新增依赖纳入移动端打包与四包发布回归；使用 Vue 3 对应的 Vant 4（不使用 Vant 2）。
+- **待确认细节**：Vant 完整引入 CSS 还是按需自动引入；是否同时引入 `unplugin-auto-import`；Vant 组件替换范围与节奏（先搜索 / 抽屉 / 设置列表，还是逐步全量）。
 
 ## 4. 当前状态与下一步
 
-- 截至本文档写入时，以上仅为文档计划，代码尚未改造。
-- 建议实施顺序：先完成划线模式交互改造并真机验收；再进行 Vite-only 构建迁移并回归四类宿主；样式 / 组件库方案在讨论后单独实施。
+- 已定：划线模式交互（§1）、Vite + Vue 3 + Vant 4 技术栈（§2 / §3），尚未改代码。
+- 建议实施顺序：
+  1. 划线模式交互改造并在 iPad / Android 真机验收；
+  2. Vite + Vue 3 挂载壳迁移（行为等价），再逐步接入 Vant 4 组件与主题 token；
+  3. 回归独立 Web / PWA、DSH 嵌入、iOS / Android 原生壳与四包发布。

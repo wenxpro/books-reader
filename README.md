@@ -29,7 +29,7 @@ books-reader/
 │   ├── content-authoring.md          内容目录与书稿格式规范（book.json / 章节 / 白话 / links / search-index / 笔记备份）
 │   ├── host-contract.md              契约、路由/白名单、状态 API、嵌入协议
 │   ├── host-seams.md                 DSH 宿主接缝登记（0.1.x 实测记录 + 0.2.0 说明）
-│   └── reader-next.md                下一步设计记录（显式划线模式、Vite 构建、样式组件待讨论）
+│   └── reader-next.md                下一步设计记录（显式划线模式、Vite + Vue 3 + Vant 4）
 ├── scripts/                          sync-core、validate、precommit、smoke、e2e-host、release 校验
 └── .github/workflows/{verify,release}.yml
 ```
@@ -67,7 +67,7 @@ books-reader/
 - **备份与恢复 v2**：备份 JSON 在进度/书签之外包含 `annotations`（按 id 合并，同 id 取较新）；v1 旧备份仍可导入。
 - **DSH 多内容目录切换**：书架视口右下角「内容目录」按钮打开切换面板，列出当前目录、最近使用的目录（最多 5 个）、支持原生目录选择与手动输入路径；切换后通过 DSH 配置写入并自动重载阅读器。
 
-> 下一步交互与构建调整（显式进入划线模式、引入 Vite、样式组件方案待讨论）见 [`docs/reader-next.md`](docs/reader-next.md)。
+> 下一步交互与构建调整（显式进入划线模式、Vite + Vue 3 + Vant 4）见 [`docs/reader-next.md`](docs/reader-next.md)。
 
 ## 本地预览（独立 Web / 手机）
 
