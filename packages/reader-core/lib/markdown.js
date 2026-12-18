@@ -1,6 +1,6 @@
-// markdown.js — 解析 books-zh 分回 Markdown（纯函数，可在 Node 中测试）
+// markdown.js — 解析分回 Markdown（纯函数，可在 Node 中测试）
 // 章节文件结构：
-//   # 第一回　标题 标题
+//   # 第一回　回目
 //
 //   > 《金瓶梅》崇祯本（绣像本） · 第 1 回
 //

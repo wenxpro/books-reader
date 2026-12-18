@@ -1,6 +1,6 @@
 # books-zh 书房 · iOS / iPadOS / Android App
 
-把 monorepo 的 `packages/reader-core` 网页阅读器 + 外置内容目录（如同级 `books-zh` 仓库）用 [Capacitor 7](https://capacitorjs.com/) 封装成原生 App，并配一套**原生后台 TTS 插件** `NativeTts`：息屏或切到后台后，由原生层继续逐段朗读、跨章连播，不再依赖 WebView 里的 `speechSynthesis`。
+把 monorepo 的 `packages/reader-core` 网页阅读器 + 外置内容目录用 [Capacitor 7](https://capacitorjs.com/) 封装成原生 App，并配一套**原生后台 TTS 插件** `NativeTts`：息屏或切到后台后，由原生层继续逐段朗读、跨章连播，不再依赖 WebView 里的 `speechSynthesis`。
 
 ## 目录
 
@@ -8,7 +8,7 @@
 apps/mobile/
 ├── package.json / package-lock.json
 ├── capacitor.config.json      appId: com.bookszh.reader，webDir: www
-├── scripts/build-web.mjs      把 packages/reader-core + 外置内容目录（BOOKS_DIR，默认同级 ../books-zh）复制成 www/（构建产物，不入库）
+├── scripts/build-web.mjs      把 packages/reader-core + 外置内容目录（--content 或 BOOKS_DIR）复制成 www/（构建产物，不入库）
 ├── ios/App/App/
 │   ├── AppDelegate.swift
 │   ├── SceneDelegate.swift        UIScene 生命周期代理（iOS 26 SDK 起要求接入 UIScene）
@@ -36,6 +36,8 @@ apps/mobile/
 ## 构建前置
 
 - **通用**：Node 22+；先 `npm install`。
+- 内容目录（`--content` / `BOOKS_DIR`）的结构与字段规范见 [`docs/content-authoring.md`](../../docs/content-authoring.md)；
+- `npm run build:web` 等价于 `node scripts/build-web.mjs`，同样需要 `BOOKS_DIR` 或 `node scripts/build-web.mjs --content <内容目录>`；
 - **iOS**：macOS + Xcode + CocoaPods；真机需要 Apple ID（免费 Personal Team）或付费团队签名。在 Xcode 里为 App target 选择签名 Team，或在 `xcodebuild` 命令后追加 `DEVELOPMENT_TEAM=<TEAM_ID>`。
 - **Android**：**JDK 21+**（Capacitor 7 / AGP 8.7.2 的 Java 编译目标为 21；用默认 JDK 17 会报 `invalid source release: 21`）、Android SDK（设置 `ANDROID_HOME` / `ANDROID_SDK_ROOT`，或写入 `android/local.properties` 的 `sdk.dir`）、可用的 Gradle（wrapper 缓存或网络；wrapper 下载失败时可设 `GRADLE_BIN` 指向本机 Gradle 8.9+）。
 
@@ -46,10 +48,10 @@ apps/mobile/
 ```bash
 cd apps/mobile
 npm install
-npm run build:web      # 生成 apps/mobile/www（reader-core + 书稿，约 24 MB）
-# 内容目录默认取 monorepo 同级的 ../../books-zh；也可显式指定：
-# BOOKS_DIR=/path/to/books-zh npm run build:web
-npm run sync           # = build:web + cap sync，同步到 ios/ 与 android/
+# 生成 apps/mobile/www（reader-core + 书稿，约 24 MB）；内容目录必填：
+node scripts/build-web.mjs --content <内容目录>
+# 或 BOOKS_DIR=<内容目录> npm run sync（build-web + cap sync）
+npx cap sync           # 同步到 ios/ 与 android/（在 build-web 之后执行）
 
 # iOS（macOS + Xcode + CocoaPods）
 npx cap open ios       # 在 Xcode 选签名 Team 后 Run 到 iPad / iPhone

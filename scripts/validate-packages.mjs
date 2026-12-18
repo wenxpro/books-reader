@@ -116,7 +116,7 @@ if (corePkg) {
     }
   }
   const mobileDir = join(root, 'apps', 'mobile')
-  if (!existsSync(join(mobileDir, 'package.json'))) fail('缺少 apps/mobile（原生 App 已从 books-zh 迁入 monorepo）')
+  if (!existsSync(join(mobileDir, 'package.json'))) fail('缺少 apps/mobile（原生 Capacitor App 工程）')
   else {
     const mobilePkg = readJson(join(mobileDir, 'package.json'))
     const buildScript = join(mobileDir, 'scripts', 'build-web.mjs')

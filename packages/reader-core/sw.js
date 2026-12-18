@@ -1,4 +1,4 @@
-// books-zh 阅读器 Service Worker
+// 阅读器 Service Worker
 // - app shell：预缓存，离线可打开
 // - 页面与前端资源：网络优先，改了文件刷新即生效；断网回退缓存
 // - 章节 .md：读过的缓存起来；书页的「缓存整本」会把 100 回写入 chapters 缓存

@@ -348,7 +348,7 @@ async function main() {
   }
 
   const manifest = {
-    name: 'books-zh 书房',
+    name: '书房',
     generatedAt: new Date().toISOString(),
     books,
   }

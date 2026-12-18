@@ -5,6 +5,6 @@
       name: '@wenxpro/dsh-books-reader'
       config:
         enabled: true
-        booksDir: ''   # 外部 books-zh 仓库根目录；在「书房」引导页或「插件 → 书房」配置中选择
+        booksDir: ''   # 外部内容目录（含 data/library.json 与书稿目录）；在「书房」引导页或「插件 → 书房」配置中选择
     - id: books-reader-client
       name: '@wenxpro/dsh-books-reader-client'

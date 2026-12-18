@@ -19,10 +19,9 @@
     "test:core": "node --test packages/reader-core/test/*.test.mjs",
     "test:server": "node --test packages/host-dsh-server/test/*.test.js",
     "test:client": "node --test packages/host-dsh-client/test/*.test.mjs",
-    "preview": "node packages/reader-core/server.mjs --content ../books-zh",
-    "content:build": "node packages/reader-core/tools/build-data.mjs --root ../books-zh",
-    "content:test": "BOOKS_DIR=../books-zh node --test packages/reader-core/test/content.test.mjs",
-    "mobile:web": "node apps/mobile/scripts/build-web.mjs",
+    "preview": "node packages/reader-core/server.mjs --content fixtures/hongloumeng-mini",
+    "content:build": "node packages/reader-core/tools/build-data.mjs --root fixtures/hongloumeng-mini",
+    "mobile:web": "node apps/mobile/scripts/build-web.mjs --content fixtures/hongloumeng-mini",
     "test": "sh scripts/precommit.sh",
     "e2e:host": "node scripts/e2e-host.mjs"
   }

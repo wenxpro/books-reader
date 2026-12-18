@@ -1,7 +1,7 @@
 {
   "name": "@wenxpro/books-reader-core",
   "version": "0.2.0",
-  "description": "books-zh 阅读器内核：静态阅读界面、iOS 主题单一来源、DSH 嵌入模式适配与内容清单构建工具。",
+  "description": "阅读器内核：静态阅读界面、iOS 主题单一来源、DSH 嵌入模式适配与内容清单构建工具。",
   "license": "MIT",
   "type": "module",
   "exports": {

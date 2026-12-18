@@ -190,7 +190,7 @@ test('BooksViewport：隐藏时仍保留 iframe（只改 display），激活时�
   const hiddenFrame = hiddenTree.children[0]
   assert.equal(hiddenFrame.type, 'iframe')
   assert.equal(hiddenFrame.props.src, '/books-reader/reader/index.html')
-  assert.equal(hiddenFrame.props.title, 'books-zh 书房')
+  assert.equal(hiddenFrame.props.title, '书房')
 
   // 激活：显示并贴合测量矩形
   const visibleTree = exp.BooksViewport({ viewport, source, t, usePanelInfo: () => true })

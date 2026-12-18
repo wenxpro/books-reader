@@ -7,7 +7,7 @@
  *   3. shell.overlay (id books-reader.viewport) —— 常驻的 iframe 视口，按测量的矩形定位；
  *   4. plugins.row.config (key @wenxpro/dsh-books-reader#books-reader) —— DSH 插件配置页中的书库目录选择。
  *
- * 书稿内容从外部内容目录（books-zh 或 data/library.json 布局）实时读取，阅读器内核随
+ * 书稿内容从外部内容目录（data/library.json 或旧 reader/data/library.json 布局）实时读取，阅读器内核随
  * 服务端插件内置；通过 DSH 的 configForms 写入 profile 配置，服务端实时读取新目录。
  *
  * iframe 常驻、切换会话时仅隐藏（display:none）不卸载，因此：
@@ -52,12 +52,12 @@ window.__ModuleLoader__.load({
 
     const zh = {
       nav: '书房',
-      frameTitle: 'books-zh 书房',
+      frameTitle: '书房',
       sourceTitle: '选择内容目录',
       sourceConfigTitle: '内容目录',
       sourceDesc: '阅读器内核随插件内置；书稿内容从外部目录实时读取。请选择包含 data/library.json（旧布局 reader/data/library.json 亦可）与书稿目录的内容目录。',
       sourceFieldLabel: '内容目录路径',
-      sourcePlaceholder: '/path/to/books-zh',
+      sourcePlaceholder: '/path/to/content-dir',
       sourceChoose: '选择目录…',
       sourceApply: '保存并打开',
       sourceSave: '保存',
@@ -87,12 +87,12 @@ window.__ModuleLoader__.load({
 
     const en = {
       nav: 'Books',
-      frameTitle: 'books-zh Reader',
+      frameTitle: 'Reader',
       sourceTitle: 'Choose content folder',
       sourceConfigTitle: 'Content folder',
       sourceDesc: 'The reader kernel ships with the plugin; book content is read live from an external folder. Choose the folder containing data/library.json (legacy reader/data/library.json is also accepted) and the book directories.',
       sourceFieldLabel: 'Content folder path',
-      sourcePlaceholder: '/path/to/books-zh',
+      sourcePlaceholder: '/path/to/content-dir',
       sourceChoose: 'Choose folder…',
       sourceApply: 'Save & open',
       sourceSave: 'Save',

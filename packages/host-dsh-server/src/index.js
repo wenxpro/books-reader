@@ -149,7 +149,7 @@ function loadManifestFile(file) {
   return entry
 }
 
-/** 依次查找 data/library.json（新布局）与 reader/data/library.json（旧 books-zh 布局）。 */
+/** 依次查找 data/library.json（新布局）与 reader/data/library.json（兼容旧布局）。 */
 function findManifest(absDir) {
   for (const candidate of CONTENT_MANIFEST_CANDIDATES) {
     const file = path.join(absDir, ...candidate.split('/'))

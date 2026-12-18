@@ -1,11 +1,10 @@
 #!/usr/bin/env node
 // 把 monorepo 的 reader-core 运行时与外置内容目录的书稿整理成 Capacitor 打包用的静态目录 www/
-// 用法：node scripts/build-web.mjs [--content <内容目录>]
-//       BOOKS_DIR=/path/to/books-zh node scripts/build-web.mjs
+// 用法：node scripts/build-web.mjs --content <内容目录>
+//       BOOKS_DIR=<内容目录> node scripts/build-web.mjs
 //
-// 默认内容目录：BOOKS_DIR 环境变量，否则 monorepo 同级的 ../books-zh。
-// 阅读器运行时来自同仓库 packages/reader-core；书稿/清单来自内容目录（data/library.json，
-// 旧布局 reader/data/library.json 亦可）。www/ 为构建产物，不提交。
+// 阅读器运行时来自同仓库 packages/reader-core；书稿/清单来自 --content 或 BOOKS_DIR
+// （支持 data/library.json 与旧布局 reader/data/library.json）。www/ 为构建产物，不提交。
 import { cp, mkdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -27,9 +26,12 @@ function parseContentArg(argv) {
   }
   return '';
 }
-const contentRaw = parseContentArg(process.argv.slice(2)) || process.env.BOOKS_DIR || process.env.BOOKS_ZH_DIR
-  || path.resolve(REPO, '..', 'books-zh');
-const CONTENT = path.resolve(contentRaw);
+const contentRaw = parseContentArg(process.argv.slice(2)) || process.env.BOOKS_DIR || ''
+if (!contentRaw.trim()) {
+  console.error('缺少内容目录：请使用 --content <内容目录> 或设置环境变量 BOOKS_DIR（示例：--content fixtures/hongloumeng-mini）')
+  process.exit(2)
+}
+const CONTENT = path.resolve(contentRaw)
 
 async function exists(p) {
   try { await stat(p); return true; } catch { return false; }
@@ -127,7 +129,7 @@ await writeFile(path.join(WWW, 'index.html'), `<!doctype html>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>books-zh 书房</title>
+<title>书房</title>
 <style>html,body{margin:0;height:100%;background:#f2f2f7}</style>
 </head>
 <body>

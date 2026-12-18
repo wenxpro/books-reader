@@ -1,9 +1,9 @@
 #!/usr/bin/env node
 // books-reader · 本地预览 / 局域网静态服务（零构建；使用 host-contract 校验内容清单与白名单）
 // 用法：
-//   node packages/reader-core/server.mjs --content ../books-zh --port 8787
-//   BOOKS_DIR=../books-zh PORT=8787 node packages/reader-core/server.mjs
-// 默认内容目录：monorepo 同级的 ../books-zh（支持 data/library.json 与旧布局 reader/data/library.json）。
+//   node packages/reader-core/server.mjs --content <内容目录> --port 8787
+//   BOOKS_DIR=<内容目录> PORT=8787 node packages/reader-core/server.mjs
+// 内容目录需包含 data/library.json（或旧布局 reader/data/library.json）与书稿目录。
 // 手机与电脑连同一 Wi-Fi，用终端打印的「手机」地址打开。
 
 import http from 'node:http'
@@ -19,7 +19,6 @@ import {
 } from '@wenxpro/books-reader-host-contract'
 
 const HERE = path.dirname(fileURLToPath(import.meta.url))
-const REPO = path.resolve(HERE, '..', '..')
 
 let contentArg = ''
 let portArg = ''
@@ -40,7 +39,12 @@ for (let i = 0; i < argv.length; i++) {
   }
 }
 
-const CONTENT = path.resolve(contentArg || process.env.BOOKS_DIR || process.env.BOOKS_ZH_DIR || path.join(REPO, '..', 'books-zh'))
+const rawContent = contentArg || process.env.BOOKS_DIR || ''
+if (!rawContent.trim()) {
+  console.error('缺少内容目录：请使用 --content <内容目录> 或设置环境变量 BOOKS_DIR（示例：--content fixtures/hongloumeng-mini）')
+  process.exit(2)
+}
+const CONTENT = path.resolve(rawContent)
 const HOST = process.env.HOST || '0.0.0.0'
 const PORT = Number(process.env.PORT || portArg || 8787)
 

@@ -1,6 +1,6 @@
 {
-  "name": "books-zh 书房",
-  "generatedAt": "2026-12-18T08:57:27.286Z",
+  "name": "书房",
+  "generatedAt": "2026-12-18T10:36:39.952Z",
   "books": [
     {
       "id": "hongloumeng",
@@ -47,7 +47,7 @@
     {
       "id": "hongloumeng-daodu",
       "title": "红楼梦导读",
-      "author": "books-zh",
+      "author": "示例导读",
       "era": "今人",
       "blurb": "配合《红楼梦》脂评本阅读的原创导读。夹具仅节选第一回精读一的开头两段。",
       "type": "commentary",
@@ -66,7 +66,7 @@
           "id": "main",
           "name": "导读本",
           "fullName": "红楼梦导读 · 夹具节选",
-          "note": "夹具仅节选开头两段；原文来自 books-zh 红楼梦导读/正文/002-第一回精读一.md。",
+          "note": "夹具仅节选第一回精读一的开头两段。",
           "recommended": true,
           "chapterCount": 1,
           "totalChars": 574,

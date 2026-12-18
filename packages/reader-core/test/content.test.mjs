@@ -18,13 +18,11 @@ import { normalizeSpeechText } from '../lib/tts.js';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const READER = path.resolve(HERE, '..');
-const CONTENT = process.env.BOOKS_DIR
-  ? path.resolve(process.env.BOOKS_DIR)
-  : path.resolve(READER, '..', '..', '..', 'books-zh');
-const MANIFEST_PATH = [
+const CONTENT = process.env.BOOKS_DIR ? path.resolve(process.env.BOOKS_DIR) : '';
+const MANIFEST_PATH = CONTENT ? ([
   path.join(CONTENT, 'data', 'library.json'),
   path.join(CONTENT, 'reader', 'data', 'library.json'),
-].find((p) => existsSync(p)) || '';
+].find((p) => existsSync(p)) || '') : '';
 const hasContent = !!MANIFEST_PATH;
 const manifest = hasContent ? JSON.parse(await readFile(MANIFEST_PATH, 'utf8')) : null;
 const RELATIONS_PATH = hasContent ? path.join(path.dirname(MANIFEST_PATH), 'relations.json') : '';
@@ -36,7 +34,7 @@ function contentPath(readerRelative) {
 }
 
 if (!hasContent) {
-  test('完整书稿一致性测试（未找到 books-zh 内容目录，跳过）', { skip: true }, () => {});
+  test('完整书稿一致性测试（未设置 BOOKS_DIR 或目录缺少内容清单，跳过）', { skip: true }, () => {});
 }
 
 if (hasContent) {

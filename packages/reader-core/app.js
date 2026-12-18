@@ -1,4 +1,4 @@
-// books-zh 手机阅读器 · 主程序（无依赖，原生 ES Modules）
+// 手机阅读器 · 主程序（无依赖，原生 ES Modules）
 import { parseRoute, shelfHash, bookHash, readHash } from './lib/router.js';
 import {
   loadState, saveState, getProgress, readCount, isRead, markRead, markUnread,

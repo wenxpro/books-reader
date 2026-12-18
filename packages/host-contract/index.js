@@ -21,7 +21,7 @@ export const READER_DOC = 'reader/index.html'
 export const READER_ENTRY = ROUTE_PREFIX + '/' + READER_DOC
 export const STATUS_ENTRY = ROUTE_PREFIX + '/__dsh/status'
 
-/** 内容目录里 library.json 的候选位置（新布局优先，其次兼容现有 books-zh 仓库）。 */
+/** 内容目录里 library.json 的候选位置（新布局优先，其次兼容旧布局 reader/data/library.json）。 */
 export const CONTENT_MANIFEST_CANDIDATES = Object.freeze([
   'data/library.json',
   'reader/data/library.json',
