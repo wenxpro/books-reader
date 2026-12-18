@@ -1,0 +1,55 @@
+name: verify
+
+# 每次 push main / PR 都跑：同步 reader-core/契约运行时 → 统一版本与包校验 →
+# 四个工作区包测试 → 发布包烟测。与 scripts/precommit.sh 的步骤一一对应。
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: 校验 monorepo 与发布包
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: 安装 workspace 依赖
+        run: npm ci --no-audit --no-fund
+
+      - name: 同步 reader-core/契约运行时并校验构建产物
+        run: |
+          node scripts/sync-core.mjs
+          node scripts/sync-core.mjs --check
+
+      - name: 统一版本与包元数据/契约校验
+        run: |
+          node scripts/validate-packages.mjs
+          node scripts/check-release-version.mjs "v$(node -p "require('./package.json').version")"
+
+      - name: host-contract 测试
+        run: node --test packages/host-contract/test/*.test.mjs
+
+      - name: reader-core 测试
+        run: node --test packages/reader-core/test/*.test.mjs
+
+      - name: host-dsh-server 测试
+        run: node --test packages/host-dsh-server/test/*.test.js
+
+      - name: host-dsh-client 测试
+        run: node --test packages/host-dsh-client/test/*.test.mjs
+
+      - name: 发布包烟测（npm pack + 解包运行）
+        run: node scripts/smoke-clean-install.mjs
+
+      - name: 再次校验构建产物一致
+        run: node scripts/sync-core.mjs --check

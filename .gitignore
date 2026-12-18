@@ -1,0 +1,11 @@
+node_modules/
+dist/
+*.tgz
+*.log
+.DS_Store
+.env
+.env.*
+coverage/
+
+# host-dsh-server 的内置运行时由 scripts/sync-core.mjs 生成（pretest / prepack / CI）
+packages/host-dsh-server/lib/

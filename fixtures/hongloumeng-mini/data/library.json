@@ -1,0 +1,92 @@
+{
+  "name": "books-zh 书房",
+  "generatedAt": "2026-12-18T08:57:27.286Z",
+  "books": [
+    {
+      "id": "hongloumeng",
+      "title": "红楼梦",
+      "author": "曹雪芹",
+      "era": "清代",
+      "blurb": "中国古典小说的巅峰：贾、史、王、薛四大家族的盛衰，宝、黛、钗的爱情悲剧，尽在一座大观园里。夹具仅节选卷首与导读片段。",
+      "type": "primary",
+      "about": [],
+      "unit": "回",
+      "links": [
+        {
+          "label": "夹具说明",
+          "href": "../红楼梦/README.md"
+        }
+      ],
+      "editions": [
+        {
+          "id": "huijiao",
+          "name": "脂评汇本",
+          "fullName": "脂砚斋重评石头记（八十回汇本）· 夹具节选",
+          "note": "夹具仅收录卷首（戚蓼生序、甲戌本凡例）。",
+          "recommended": true,
+          "chapterCount": 1,
+          "totalChars": 1372,
+          "groups": [
+            {
+              "label": "第 1–1 回",
+              "from": 1,
+              "to": 1
+            }
+          ],
+          "chapters": [
+            {
+              "n": 1,
+              "label": "卷首",
+              "name": "戚蓼生序 · 甲戌本凡例",
+              "file": "../红楼梦/脂评汇本/001-卷首.md"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "hongloumeng-daodu",
+      "title": "红楼梦导读",
+      "author": "books-zh",
+      "era": "今人",
+      "blurb": "配合《红楼梦》脂评本阅读的原创导读。夹具仅节选第一回精读一的开头两段。",
+      "type": "commentary",
+      "about": [
+        "hongloumeng"
+      ],
+      "unit": "篇",
+      "links": [
+        {
+          "label": "夹具说明",
+          "href": "../红楼梦导读/README.md"
+        }
+      ],
+      "editions": [
+        {
+          "id": "main",
+          "name": "导读本",
+          "fullName": "红楼梦导读 · 夹具节选",
+          "note": "夹具仅节选开头两段；原文来自 books-zh 红楼梦导读/正文/002-第一回精读一.md。",
+          "recommended": true,
+          "chapterCount": 1,
+          "totalChars": 574,
+          "groups": [
+            {
+              "label": "第 1–1 篇",
+              "from": 1,
+              "to": 1
+            }
+          ],
+          "chapters": [
+            {
+              "n": 1,
+              "label": "第一回",
+              "name": "精读一　甄士隐：半世神仙，一声“走罢”",
+              "file": "../红楼梦导读/正文/001-第一回精读一.md"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

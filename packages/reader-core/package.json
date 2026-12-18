@@ -1,0 +1,38 @@
+{
+  "name": "@wenxpro/books-reader-core",
+  "version": "0.2.0",
+  "description": "books-zh 阅读器内核：静态阅读界面、iOS 主题单一来源、DSH 嵌入模式适配与内容清单构建工具。",
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    "./package.json": "./package.json",
+    "./host-manifest.json": "./host-manifest.json"
+  },
+  "files": [
+    "index.html",
+    "app.js",
+    "style.css",
+    "theme-ios.css",
+    "sw.js",
+    "manifest.webmanifest",
+    "icon-192.png",
+    "icon-512.png",
+    "icon-maskable-512.png",
+    "apple-touch-icon.png",
+    "lib",
+    "host",
+    "host-manifest.json",
+    "vendor",
+    "tools",
+    "server.mjs",
+    "README.md"
+  ],
+  "scripts": {
+    "build:data": "node tools/build-data.mjs --root ../../fixtures/hongloumeng-mini",
+    "start": "node server.mjs",
+    "test": "node --test test/*.test.mjs"
+  },
+  "dependencies": {
+    "@wenxpro/books-reader-host-contract": "0.2.0"
+  }
+}

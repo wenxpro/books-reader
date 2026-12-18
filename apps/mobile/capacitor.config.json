@@ -1,0 +1,11 @@
+{
+  "appId": "com.bookszh.reader",
+  "appName": "books-zh 书房",
+  "webDir": "www",
+  "server": {
+    "androidScheme": "https"
+  },
+  "android": {
+    "adjustMarginsForEdgeToEdge": "auto"
+  }
+}

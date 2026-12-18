@@ -1,0 +1,32 @@
+{
+  "contract": "books-reader-host/1",
+  "package": "@wenxpro/books-reader-core",
+  "version": "0.2.0",
+  "entry": "index.html",
+  "hostMode": {
+    "id": "dsh-embed",
+    "detect": "parent body CSS token --dsw-alias-bg-base",
+    "script": "host/dsh-embed.js",
+    "stylesBeforeTheme": [
+      "host/dsh-base.css"
+    ],
+    "stylesAfterTheme": [
+      "host/dsh-final.css"
+    ],
+    "embedAttribute": "data-dsh-embed",
+    "themeAttribute": "data-dsh-theme",
+    "themeSource": "theme-ios.css"
+  },
+  "content": {
+    "manifestUrl": "data/library.json",
+    "relationsUrl": "data/relations.json"
+  },
+  "protocol": {
+    "embed": "books-reader-host/1",
+    "source": "books-reader",
+    "hostSource": "books-reader-host",
+    "version": 1,
+    "readyType": "ready",
+    "refreshType": "refresh"
+  }
+}

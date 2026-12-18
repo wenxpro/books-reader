@@ -1,0 +1,83 @@
+# books-zh 书房 · iOS / iPadOS / Android App
+
+把 monorepo 的 `packages/reader-core` 网页阅读器 + 外置内容目录（如同级 `books-zh` 仓库）用 [Capacitor 7](https://capacitorjs.com/) 封装成原生 App，并配一套**原生后台 TTS 插件** `NativeTts`：息屏或切到后台后，由原生层继续逐段朗读、跨章连播，不再依赖 WebView 里的 `speechSynthesis`。
+
+## 目录
+
+```
+apps/mobile/
+├── package.json / package-lock.json
+├── capacitor.config.json      appId: com.bookszh.reader，webDir: www
+├── scripts/build-web.mjs      把 packages/reader-core + 外置内容目录（BOOKS_DIR，默认同级 ../books-zh）复制成 www/（构建产物，不入库）
+├── ios/App/App/
+│   ├── AppDelegate.swift
+│   ├── SceneDelegate.swift        UIScene 生命周期代理（iOS 26 SDK 起要求接入 UIScene）
+│   ├── MainViewController.swift   CAPBridgeViewController 子类，注册 NativeTtsPlugin
+│   ├── NativeTtsPlugin.swift      AVSpeechSynthesizer 原生朗读队列
+│   ├── Info.plist                 UIBackgroundModes = audio + UIApplicationSceneManifest
+│   └── Base.lproj/Main.storyboard 根控制器指向 MainViewController
+└── android/app/src/main/java/com/bookszh/reader/
+    ├── MainActivity.java          注册 NativeTtsPlugin
+    ├── NativeTtsPlugin.java       Capacitor 插件入口
+    ├── NativeTtsController.java   TextToSpeech + 分段/跨章队列 + 音频焦点/WakeLock
+    └── NativeTtsService.java      前台服务（mediaPlayback）+ MediaSession 通知
+```
+
+## 原生朗读流程
+
+1. 用户点「朗读」时，网页端（`packages/reader-core/app.js` 的 `buildNativeTtsQueue`）按当前文字版本（原文/白话/对照）把**当前章到全书末尾**逐章取回，切成 ≤55 字的朗读片段（`[段落下标, 文本]`）。
+2. 通过 `packages/reader-core/lib/tts-native.js` 把整条队列一次交给原生插件 `NativeTts.start`。
+3. 原生端接管后：逐句合成；读完一段通知页面更新高亮/滚动；读完一章自动切到队列里的下一章；全部读完通知 `finish`。页面在后台被挂起也不影响原生继续播。
+4. 页面回到前台时，原生的 `state` 事件（或 `getState`）会让阅读器自动切到正在朗读的章节与段落并恢复高亮。
+5. 锁屏/通知栏：iOS 用 `MPNowPlayingInfoCenter` + `MPRemoteCommandCenter`；Android 用前台服务通知 + 平台 `MediaSession`（上一段 / 暂停继续 / 下一段 / 停止）。
+
+网页 / PWA 环境不加载 Capacitor 原生桥时，仍走原来的 Web Speech API（`packages/reader-core/lib/tts.js`），并保留 v19 的「Screen Wake Lock 屏幕常亮」方案。
+
+## 构建前置
+
+- **通用**：Node 22+；先 `npm install`。
+- **iOS**：macOS + Xcode + CocoaPods；真机需要 Apple ID（免费 Personal Team）或付费团队签名。在 Xcode 里为 App target 选择签名 Team，或在 `xcodebuild` 命令后追加 `DEVELOPMENT_TEAM=<TEAM_ID>`。
+- **Android**：**JDK 21+**（Capacitor 7 / AGP 8.7.2 的 Java 编译目标为 21；用默认 JDK 17 会报 `invalid source release: 21`）、Android SDK（设置 `ANDROID_HOME` / `ANDROID_SDK_ROOT`，或写入 `android/local.properties` 的 `sdk.dir`）、可用的 Gradle（wrapper 缓存或网络；wrapper 下载失败时可设 `GRADLE_BIN` 指向本机 Gradle 8.9+）。
+
+本机具体的 JDK/Gradle 路径、设备 UDID、网络与 adb 踩坑见工作区 `.notes/android-build/`、`.notes/ios-device/`，不写进本仓库。
+
+## 构建
+
+```bash
+cd apps/mobile
+npm install
+npm run build:web      # 生成 apps/mobile/www（reader-core + 书稿，约 24 MB）
+# 内容目录默认取 monorepo 同级的 ../../books-zh；也可显式指定：
+# BOOKS_DIR=/path/to/books-zh npm run build:web
+npm run sync           # = build:web + cap sync，同步到 ios/ 与 android/
+
+# iOS（macOS + Xcode + CocoaPods）
+npx cap open ios       # 在 Xcode 选签名 Team 后 Run 到 iPad / iPhone
+# 命令行（真机 UDID 用 `xcrun devicectl list devices` 查；签名 Team 可在 Xcode 选择或加 DEVELOPMENT_TEAM=<TEAM_ID>）：
+xcodebuild -workspace ios/App/App.xcworkspace -scheme App -configuration Debug \
+  -destination 'platform=iOS,id=<设备 UDID>' -derivedDataPath ios/build \
+  -allowProvisioningUpdates -allowProvisioningDeviceRegistration build
+xcrun devicectl device install app --device <设备 UDID> ios/build/Build/Products/Debug-iphoneos/App.app
+xcrun devicectl device process launch --device <设备 UDID> com.bookszh.reader
+xcrun devicectl device capture screenshot --device <设备 UDID> --destination /tmp/ipad.png
+
+# Android（JDK 21 + Android SDK；脚本自动选择 Gradle 并校验前置条件）
+npm run build:android
+# 或手动：JAVA_HOME=<jdk21> ./android/gradlew -p android assembleDebug
+adb install -r android/app/build/outputs/apk/debug/app-debug.apk
+```
+
+本机已完成的验证：
+
+- iOS 真机（iPad Air，免费 Personal Team 签名，描述文件 7 天有效）：已安装并启动；页面朗读/暂停/继续/上一段/下一段/停止、原生状态与页面高亮同步、读完自动切下一章并同步页面均通过。息屏续读与锁屏控制待在真机上补测。
+- iOS 编译：`xcodebuild` 模拟器与真机（`-allowProvisioningUpdates`）均编译通过；工程已改为 UIScene 生命周期（`SceneDelegate.swift` + `UIApplicationSceneManifest`），解决 iOS 26 SDK 下 `UIScene life cycle is required` 启动即退出的问题；并关闭 `ENABLE_USER_SCRIPT_SANDBOXING` 以兼容 CocoaPods 脚本阶段。
+- Android 真机（Samsung SM-S9280，Android 17）：已安装，息屏后原生 TTS 继续朗读并自动切下一章、亮屏后页面同步高亮与章节；暂停/继续/上一段/下一段/停止均通过。另外 `gradle assembleDebug`（Gradle 8.13 + JDK 21）编译通过，产物在 `android/app/build/outputs/apk/debug/app-debug.apk`（约 13–15 MB；调试包，上架需另行签名）。
+- 网页端：monorepo 的 `sh scripts/precommit.sh` 全部通过（含完整书稿一致性测试）；用模拟 Capacitor 插件的浏览器端到端测试验证了「原生队列 / 暂停继续 / 停止 / 跨章切 UI 不重启 / 播完」流程。
+
+> 真机安装 iOS 需要 Apple ID（免费 Personal Team 即可，7 天有效）或付费开发者账号；Android 调试 APK 可直接 `adb install`。上架商店需另配图标/隐私说明与正式签名。
+
+## 各端后台配置说明
+
+- **iOS / iPadOS**：`Info.plist` 已加 `UIBackgroundModes: audio`；`NativeTtsPlugin` 启动时把 `AVAudioSession` 设为 `.playback` / `.spokenAudio` 并激活；没有额外的运行时权限弹窗；App Store 审核时说明「听书 / 无障碍朗读」用途。部署目标 iOS 15.0（Xcode 27 模拟器 SDK 的最低要求）。
+- **Android**：Manifest 已声明 `FOREGROUND_SERVICE`、`FOREGROUND_SERVICE_MEDIA_PLAYBACK`（Android 14+ 必需）、`POST_NOTIFICATIONS`、`WAKE_LOCK`，以及 `NativeTtsService` 的 `foregroundServiceType="mediaPlayback"`。Android 13+ 第一次开始朗读时会请求通知权限（拒绝也不影响朗读，只是看不到通知栏/锁屏控制）。部分机型需在系统设置里安装中文 TTS 语音包（Google 语音服务或厂商引擎）。
+- 版本号：`apps/mobile/ios/App/App.xcodeproj` 的 `MARKETING_VERSION` 与 Android `versionName` 目前均为初始值 `1.0`，发版前自行递增。

@@ -1,0 +1,22 @@
+/* ======================================================================
+ * DSH 嵌入专用派生变量与行为（reader-core/host，晚于 theme-ios.css 加载）
+ * 外观令牌来自 theme-ios.css（单一来源，无需跨仓库复制或服务端拼装）。
+ * ====================================================================== */
+
+html[data-dsh-embed] {
+  --dsh-surface-hover: color-mix(in srgb, var(--ios-card-bg) 94%, var(--dsw-alias-label-primary));
+  --dsh-accent-hover: var(--ios-accent);
+  --dsh-accent-pressed: var(--ios-accent-pressed);
+  --dsh-glass: var(--ios-glass);
+  --radius: var(--dsw-radius-lg);
+  --radius-sm: var(--dsw-radius-md);
+  --maxw: 960px;
+  --pad: 32px;
+  --reader-maxw: 900px;
+  --reader-column: 44rem;
+}
+
+/* 嵌入 DSH 时外观跟随宿主 Light / Dark，不显示独立端的主题选择行 */
+html[data-dsh-embed] .setting-row:has([data-action="set-theme"]) {
+  display: none;
+}

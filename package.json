@@ -1,0 +1,29 @@
+{
+  "name": "books-reader",
+  "version": "0.2.0",
+  "private": true,
+  "description": "books-reader monorepo：阅读器内核、宿主契约与 DSH 服务端/客户端插件统一版本、测试与发布。",
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "workspaces": [
+    "packages/*"
+  ],
+  "scripts": {
+    "sync:core": "node scripts/sync-core.mjs",
+    "check:core": "node scripts/sync-core.mjs --check",
+    "validate": "node scripts/validate-packages.mjs",
+    "test:contract": "node --test packages/host-contract/test/*.test.mjs",
+    "test:core": "node --test packages/reader-core/test/*.test.mjs",
+    "test:server": "node --test packages/host-dsh-server/test/*.test.js",
+    "test:client": "node --test packages/host-dsh-client/test/*.test.mjs",
+    "preview": "node packages/reader-core/server.mjs --content ../books-zh",
+    "content:build": "node packages/reader-core/tools/build-data.mjs --root ../books-zh",
+    "content:test": "BOOKS_DIR=../books-zh node --test packages/reader-core/test/content.test.mjs",
+    "mobile:web": "node apps/mobile/scripts/build-web.mjs",
+    "test": "sh scripts/precommit.sh",
+    "e2e:host": "node scripts/e2e-host.mjs"
+  }
+}

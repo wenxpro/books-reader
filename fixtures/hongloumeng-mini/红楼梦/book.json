@@ -1,0 +1,22 @@
+{
+  "id": "hongloumeng",
+  "title": "红楼梦",
+  "author": "曹雪芹",
+  "era": "清代",
+  "type": "primary",
+  "unit": "回",
+  "blurb": "中国古典小说的巅峰：贾、史、王、薛四大家族的盛衰，宝、黛、钗的爱情悲剧，尽在一座大观园里。夹具仅节选卷首与导读片段。",
+  "links": [
+    { "label": "夹具说明", "href": "../红楼梦/README.md" }
+  ],
+  "editions": [
+    {
+      "id": "huijiao",
+      "dir": "脂评汇本",
+      "name": "脂评汇本",
+      "fullName": "脂砚斋重评石头记（八十回汇本）· 夹具节选",
+      "note": "夹具仅收录卷首（戚蓼生序、甲戌本凡例）。",
+      "recommended": true
+    }
+  ]
+}

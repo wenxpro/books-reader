@@ -1,0 +1,21 @@
+{
+  "name": "books-zh-app",
+  "private": true,
+  "version": "1.0.0",
+  "description": "books-zh 书房移动端壳（Capacitor + 原生 TTS）",
+  "scripts": {
+    "build:web": "node scripts/build-web.mjs",
+    "build:android": "node scripts/android-build.mjs",
+    "sync": "npm run build:web && cap sync",
+    "open:ios": "cap open ios",
+    "open:android": "cap open android"
+  },
+  "dependencies": {
+    "@capacitor/android": "^7.6.11",
+    "@capacitor/core": "^7.6.11",
+    "@capacitor/ios": "^7.6.11"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^7.6.11"
+  }
+}

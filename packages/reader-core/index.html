@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="paper" data-ios-theme="light" data-font="serif">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+  <meta http-equiv="Pragma" content="no-cache">
+  <meta http-equiv="Expires" content="0">
+  <meta name="theme-color" content="#f2f2f7">
+  <meta name="description" content="books-zh 手机阅读器：在手机上直接读仓库里的公版书。">
+  <title>books-zh 书房</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" type="image/png" href="icon-192.png">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="书房">
+  <meta name="format-detection" content="telephone=no">
+  <link rel="stylesheet" href="style.css?v=2026.12.18c">
+  <link rel="stylesheet" href="host/dsh-base.css?v=2026.12.18c">
+  <link rel="stylesheet" href="theme-ios.css?v=2026.12.18c">
+  <link rel="stylesheet" href="host/dsh-final.css?v=2026.12.18c">
+  <script src="./host/dsh-embed.js?v=2026.12.18c"></script>
+</head>
+<body>
+  <button type="button" class="skip-link" data-action="skip">跳到正文</button>
+  <div id="app"></div>
+  <div id="sheet-root" class="sheet-root" hidden></div>
+  <div id="popover-root" class="popover-root" hidden></div>
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <noscript>
+    <p class="noscript">这个阅读器需要 JavaScript 才能显示书籍，请在浏览器中开启后重试。</p>
+  </noscript>
+  <script src="./vendor/capacitor.js"></script>
+  <script type="module" src="./app.js?v=2026.12.18c"></script>
+</body>
+</html>

@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">books-zh 书房</string>
+    <string name="title_activity_main">books-zh 书房</string>
+    <string name="package_name">com.bookszh.reader</string>
+    <string name="custom_url_scheme">com.bookszh.reader</string>
+</resources>

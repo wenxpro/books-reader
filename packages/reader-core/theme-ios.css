@@ -1,0 +1,1171 @@
+/* books-zh 阅读器 · iOS 系统风格主题（单一来源）
+ *
+ * 独立 Web / PWA / 原生 App 与 DSH 嵌入模式共用本文件；通过
+ * html[data-ios-theme]（light / white / dark）启用，颜色令牌同时映射到
+ * 阅读器语义变量（--bg / --surface / --ink / --accent）与 --dsw-* 令牌。
+ * DSH 嵌入布局/派生变量只放在 host/dsh-base.css 与 host/dsh-final.css。
+ */
+
+html[data-ios-theme] {
+  --ios-grouped-bg: #f2f2f7;
+  --ios-card-bg: #ffffff;
+  --ios-reading-bg: #ffffff;
+  --ios-fill: rgba(118, 118, 128, .12);
+  --ios-fill-strong: rgba(118, 118, 128, .2);
+  --ios-separator: rgba(60, 60, 67, .29);
+  --ios-separator-soft: rgba(60, 60, 67, .14);
+  --ios-glass: rgba(249, 249, 249, .82);
+  --ios-accent: #007aff;
+  --ios-accent-pressed: #0062cc;
+  --ios-green: #34c759;
+  --ios-segment-track: rgba(118, 118, 128, .12);
+  --ios-segment-thumb: #ffffff;
+  --ios-segment-shadow: 0 3px 8px rgba(0, 0, 0, .12), 0 1px 1px rgba(0, 0, 0, .04);
+
+  --dsw-font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "PingFang SC", "Hiragino Sans GB", "Helvetica Neue", Helvetica, Arial, sans-serif;
+  --dsw-alias-bg-base: #f2f2f7;
+  --dsw-alias-bg-layer-2: #ffffff;
+  --dsw-alias-bg-layer-3: #ffffff;
+  --dsw-alias-bg-mask-1: rgba(0, 0, 0, .32);
+  --dsw-alias-bg-module-platform: #e5e5ea;
+  --dsw-alias-border-l2: rgba(60, 60, 67, .29);
+  --dsw-alias-border-l3: rgba(60, 60, 67, .2);
+  --dsw-alias-border-l4: rgba(60, 60, 67, .36);
+  --dsw-alias-brand-primary-new-colorprimary-new-color: #007aff;
+  --dsw-alias-label-primary: #000000;
+  --dsw-alias-label-primary-foreground: #ffffff;
+  --dsw-alias-label-secondary: #6c6c70;
+  --dsw-alias-label-tertiary: #8e8e93;
+  --dsw-alias-link: #007aff;
+  --dsw-alias-scrollbar-bg-l1: rgba(60, 60, 67, .25);
+  --dsw-alias-state-success-primary: #34c759;
+  --dsw-alias-state-success-secondary: #34c759;
+  --dsw-alias-toast-bg: rgba(30, 30, 32, .94);
+  --dsw-alias-toast-label: #ffffff;
+  --dsw-radius-sm: 8px;
+  --dsw-radius-md: 10px;
+  --dsw-radius-lg: 14px;
+  --dsw-radius-panel: 26px;
+  --dsw-shadow-lv2: 0 1px 2px rgba(0, 0, 0, .04), 0 4px 16px rgba(0, 0, 0, .06);
+  --dsw-shadow-lv3: 0 0 0 .5px rgba(0, 0, 0, .04), 0 8px 30px rgba(0, 0, 0, .14);
+  --shadow: var(--dsw-shadow-lv2);
+  --dsw-specific-sidebar-fill: #ffffff;
+}
+
+/* ---- 语义变量映射：让旧组件也使用 iOS 令牌 ---- */
+
+html[data-ios-theme] {
+  --bg: var(--ios-grouped-bg);
+  --bg-glow: transparent;
+  --surface: var(--ios-card-bg);
+  --surface-2: var(--ios-segment-track);
+  --ink: var(--dsw-alias-label-primary);
+  --ink-soft: var(--dsw-alias-label-secondary);
+  --ink-muted: var(--dsw-alias-label-tertiary);
+  --line: var(--dsw-alias-border-l2);
+  --line-strong: var(--dsw-alias-border-l4);
+  --accent: var(--ios-accent);
+  --accent-ink: #ffffff;
+  --accent-soft: color-mix(in srgb, var(--ios-accent) 12%, transparent);
+  --ok: var(--ios-green);
+  --ok-soft: color-mix(in srgb, var(--ios-green) 14%, transparent);
+  --xref-wash: color-mix(in srgb, var(--ios-accent) 10%, transparent);
+  --ios-surface: color-mix(in srgb, var(--ios-card-bg) 86%, transparent);
+  --ios-secondary: var(--dsw-alias-label-secondary);
+  --ios-tertiary: var(--dsw-alias-label-tertiary);
+  --shadow: var(--dsw-shadow-lv2);
+  --toast-bg: var(--dsw-alias-toast-bg);
+  --toast-ink: var(--dsw-alias-toast-label);
+  --font-ui: var(--dsw-font-family);
+}
+
+html[data-ios-theme="dark"] {
+  --accent-soft: color-mix(in srgb, var(--ios-accent) 16%, transparent);
+  --xref-wash: color-mix(in srgb, var(--ios-accent) 14%, transparent);
+  --ios-surface: color-mix(in srgb, var(--ios-card-bg) 82%, transparent);
+  --ok-soft: color-mix(in srgb, var(--ios-green) 16%, transparent);
+}
+
+html[data-ios-theme="white"] {
+  --ios-grouped-bg: #ffffff;
+  --ios-card-bg: #f9fafb;
+  --ios-reading-bg: #ffffff;
+  --dsw-alias-bg-base: #ffffff;
+  --dsw-alias-bg-module-platform: #f2f2f7;
+  --dsw-specific-sidebar-fill: #f9fafb;
+}
+
+html[data-ios-theme="dark"] {
+  --ios-grouped-bg: #000000;
+  --ios-card-bg: #1c1c1e;
+  --ios-reading-bg: #000000;
+  --ios-fill: rgba(118, 118, 128, .24);
+  --ios-fill-strong: rgba(118, 118, 128, .32);
+  --ios-separator: rgba(84, 84, 88, .6);
+  --ios-separator-soft: rgba(84, 84, 88, .32);
+  --ios-glass: rgba(28, 28, 30, .82);
+  --ios-accent: #0a84ff;
+  --ios-accent-pressed: #0066cc;
+  --ios-green: #30d158;
+  --ios-segment-track: rgba(118, 118, 128, .24);
+  --ios-segment-thumb: #636366;
+  --ios-segment-shadow: 0 1px 3px rgba(0, 0, 0, .4);
+
+  --dsw-alias-bg-base: #000000;
+  --dsw-alias-bg-layer-2: #1c1c1e;
+  --dsw-alias-bg-layer-3: #2c2c2e;
+  --dsw-alias-bg-mask-1: rgba(0, 0, 0, .5);
+  --dsw-alias-bg-module-platform: #2c2c2e;
+  --dsw-alias-border-l2: rgba(84, 84, 88, .6);
+  --dsw-alias-border-l3: rgba(84, 84, 88, .5);
+  --dsw-alias-border-l4: rgba(84, 84, 88, .8);
+  --dsw-alias-brand-primary-new-colorprimary-new-color: #0a84ff;
+  --dsw-alias-label-primary: #ffffff;
+  --dsw-alias-label-primary-foreground: #ffffff;
+  --dsw-alias-label-secondary: rgba(235, 235, 245, .6);
+  --dsw-alias-label-tertiary: rgba(235, 235, 245, .32);
+  --dsw-alias-link: #0a84ff;
+  --dsw-alias-scrollbar-bg-l1: rgba(235, 235, 245, .3);
+  --dsw-alias-state-success-primary: #30d158;
+  --dsw-alias-state-success-secondary: #30d158;
+  --dsw-alias-toast-bg: #2c2c2e;
+  --dsw-alias-toast-label: #ffffff;
+  --dsw-shadow-lv2: 0 2px 8px rgba(0, 0, 0, .35);
+  --dsw-shadow-lv3: 0 0 0 .5px rgba(255, 255, 255, .08), 0 12px 36px rgba(0, 0, 0, .6);
+  --shadow: var(--dsw-shadow-lv2);
+  --dsw-specific-sidebar-fill: #1c1c1e;
+}
+
+html[data-ios-theme] body {
+  background: var(--ios-grouped-bg);
+  color: var(--ink);
+  font-family: var(--font-ui);
+  -webkit-font-smoothing: antialiased;
+}
+
+html[data-ios-theme] .view--read {
+  background: var(--ios-reading-bg);
+}
+
+/* 顶部导航：iOS 毛玻璃 + 细发丝分隔线 */
+html[data-ios-theme] .topbar,
+html[data-ios-theme] .reader-top {
+  min-height: 44px;
+  padding: calc(6px + var(--safe-top)) calc(12px + var(--safe-right)) 6px calc(12px + var(--safe-left));
+  background: var(--ios-glass);
+  border-bottom: .5px solid var(--ios-separator-soft);
+  -webkit-backdrop-filter: saturate(180%) blur(20px);
+  backdrop-filter: saturate(180%) blur(20px);
+}
+
+html[data-ios-theme] .topbar-title {
+  font-size: 17px;
+  font-weight: 600;
+  letter-spacing: -.01em;
+  color: var(--ink);
+}
+
+html[data-ios-theme] .reader-top-title span {
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: -.01em;
+}
+
+html[data-ios-theme] .reader-top-title small {
+  font-size: 11px;
+  color: var(--ink-muted);
+  letter-spacing: 0;
+}
+
+html[data-ios-theme] .icon-btn {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  color: var(--ios-accent);
+}
+
+html[data-ios-theme] .icon-btn:active {
+  background: var(--ios-fill);
+}
+
+html[data-ios-theme] .text-btn {
+  font-family: var(--font-ui);
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--ios-accent);
+}
+
+html[data-ios-theme] .tts-top-btn.is-on {
+  color: var(--ios-accent);
+  background: var(--accent-soft);
+}
+
+/* 书架：iOS 分组列表背景 + 白色卡片 */
+html[data-ios-theme] .shelf-head {
+  padding: calc(14px + var(--safe-top)) 0 8px;
+}
+
+html[data-ios-theme] .brand {
+  gap: 9px;
+  font-size: 17px;
+  font-weight: 700;
+  letter-spacing: -.02em;
+}
+
+html[data-ios-theme] .brand-seal {
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  background: var(--ios-accent);
+  color: #ffffff;
+  font-family: var(--font-ui);
+  font-size: 16px;
+  font-weight: 700;
+}
+
+html[data-ios-theme] .continue-wrap {
+  margin: 0 0 18px;
+}
+
+html[data-ios-theme] .continue-card {
+  gap: 3px;
+  padding: 14px 16px 13px;
+  border: 0;
+  border-radius: 14px;
+  background: var(--ios-card-bg);
+  color: var(--ink);
+  box-shadow: var(--dsw-shadow-lv2);
+}
+
+html[data-ios-theme] .continue-eyebrow {
+  color: var(--ios-accent);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: .02em;
+}
+
+html[data-ios-theme] .continue-book {
+  font-family: var(--font-ui);
+  font-size: 18px;
+  font-weight: 600;
+  letter-spacing: -.01em;
+}
+
+html[data-ios-theme] .continue-edition {
+  margin-left: 6px;
+  font-family: var(--font-ui);
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--ink-muted);
+  letter-spacing: 0;
+}
+
+html[data-ios-theme] .continue-chapter {
+  color: var(--ink-soft);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+html[data-ios-theme] .continue-foot {
+  margin-top: 4px;
+  color: var(--ink-muted);
+  font-size: 12px;
+}
+
+html[data-ios-theme] .continue-arrow {
+  color: var(--ios-accent);
+  font-size: 20px;
+}
+
+html[data-ios-theme] .section-head {
+  margin: 6px 2px 8px;
+}
+
+html[data-ios-theme] .section-head h2 {
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: -.02em;
+}
+
+html[data-ios-theme] .section-count {
+  font-size: 13px;
+  color: var(--ink-muted);
+  letter-spacing: 0;
+}
+
+html[data-ios-theme] .book-grid {
+  gap: 12px;
+}
+
+html[data-ios-theme] .book-card {
+  gap: 12px;
+  padding: 12px;
+  border: 0;
+  border-radius: 14px;
+  background: var(--ios-card-bg);
+  box-shadow: none;
+}
+
+@media (hover: hover) {
+  html[data-ios-theme] .continue-card:hover,
+  html[data-ios-theme] .book-card:hover {
+    background: color-mix(in srgb, var(--ios-card-bg) 94%, var(--ink));
+    border-color: transparent;
+  }
+}
+
+html[data-ios-theme] .book-cover {
+  flex-basis: 76px;
+  height: 110px;
+  border-radius: 4px 9px 9px 4px;
+}
+
+html[data-ios-theme] .book-card-title {
+  font-size: 17px;
+  font-weight: 600;
+  letter-spacing: -.01em;
+}
+
+html[data-ios-theme] .book-card-author {
+  font-size: 12px;
+  color: var(--ink-muted);
+}
+
+html[data-ios-theme] .book-card-blurb {
+  margin: 3px 0 5px;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--ink-soft);
+}
+
+html[data-ios-theme] .chip {
+  padding: 2px 7px;
+  border-radius: 6px;
+  background: var(--accent-soft);
+  color: var(--ios-accent);
+  font-size: 11px;
+  font-weight: 500;
+}
+
+html[data-ios-theme] .book-progress {
+  padding-top: 6px;
+  font-size: 11px;
+  color: var(--ink-muted);
+}
+
+html[data-ios-theme] .bar {
+  height: 3px;
+  background: var(--ios-fill);
+}
+
+/* 书页 / 目录 */
+html[data-ios-theme] .book-page {
+  padding-bottom: calc(44px + var(--safe-bottom));
+}
+
+html[data-ios-theme] .book-hero {
+  padding: 14px 2px 16px;
+}
+
+html[data-ios-theme] .eyebrow {
+  margin-bottom: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0;
+  color: var(--ios-accent);
+}
+
+html[data-ios-theme] .book-hero-title {
+  font-size: 34px;
+  font-weight: 700;
+  letter-spacing: -.02em;
+  line-height: 1.2;
+}
+
+html[data-ios-theme] .book-hero-author {
+  margin: 6px 0 10px;
+  font-size: 14px;
+  letter-spacing: 0;
+  color: var(--ink-muted);
+}
+
+html[data-ios-theme] .book-hero-blurb {
+  font-size: 15px;
+  line-height: 1.65;
+  color: var(--ink-soft);
+}
+
+html[data-ios-theme] .edition-switch {
+  gap: 2px;
+  padding: 2px;
+  border-radius: 10px;
+  background: var(--ios-segment-track);
+}
+
+html[data-ios-theme] .edition-tab {
+  min-height: 38px;
+  border-radius: 8px;
+  font-size: 14px;
+  font-weight: 500;
+}
+
+html[data-ios-theme] .edition-tab.is-active {
+  background: var(--ios-segment-thumb);
+  color: var(--ink);
+  font-weight: 600;
+  box-shadow: var(--ios-segment-shadow);
+}
+
+html[data-ios-theme] .badge {
+  padding: 1px 7px;
+  background: var(--accent-soft);
+  color: var(--ios-accent);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+html[data-ios-theme] .edition-note {
+  margin: 10px 2px 16px;
+  font-size: 13px;
+  color: var(--ink-muted);
+}
+
+html[data-ios-theme] .book-stats {
+  gap: 10px;
+  margin: 16px 0 10px;
+}
+
+html[data-ios-theme] .book-stats > div {
+  padding: 10px 12px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--ios-card-bg);
+}
+
+html[data-ios-theme] .stat-num {
+  font-size: 17px;
+  font-weight: 600;
+}
+
+html[data-ios-theme] .stat-label {
+  font-size: 12px;
+  letter-spacing: 0;
+  color: var(--ink-muted);
+}
+
+html[data-ios-theme] .progress-line {
+  height: 3px;
+  background: var(--ios-fill);
+}
+
+html[data-ios-theme] .primary-cta {
+  min-height: 50px;
+  padding: 0 16px;
+  border-radius: 12px;
+  background: var(--ios-accent);
+  color: #ffffff;
+  font-size: 16px;
+  font-weight: 600;
+  letter-spacing: 0;
+  box-shadow: none;
+}
+
+html[data-ios-theme] .primary-cta:active {
+  transform: none;
+  filter: none;
+  background: var(--ios-accent-pressed);
+}
+
+html[data-ios-theme] .ghost-btn {
+  min-height: 36px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--ios-fill);
+  color: var(--ios-accent);
+  font-size: 14px;
+  font-weight: 500;
+}
+
+html[data-ios-theme] .ghost-btn:active {
+  background: var(--ios-fill-strong);
+}
+
+html[data-ios-theme] .ghost-btn.is-done {
+  color: var(--ios-green);
+  background: color-mix(in srgb, var(--ios-green) 14%, transparent);
+}
+
+html[data-ios-theme] .install-btn {
+  min-height: 46px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--ios-fill);
+  color: var(--ios-accent);
+  font-size: 15px;
+  font-weight: 500;
+}
+
+html[data-ios-theme] .offline-box {
+  padding: 12px 14px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--ios-card-bg);
+}
+
+html[data-ios-theme] .offline-copy strong {
+  font-size: 15px;
+  font-weight: 600;
+}
+
+html[data-ios-theme] .offline-copy p {
+  font-size: 12px;
+  color: var(--ink-muted);
+}
+
+html[data-ios-theme] .offline-hint {
+  font-size: 12px;
+  color: var(--ink-muted);
+}
+
+html[data-ios-theme] .toc {
+  margin-top: 20px;
+}
+
+html[data-ios-theme] .toc-group {
+  margin-bottom: 14px;
+}
+
+html[data-ios-theme] .toc-group-title {
+  margin: 14px 4px 6px;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0;
+  color: var(--ink-muted);
+}
+
+html[data-ios-theme] .toc-list {
+  padding: 0;
+  border: 0;
+  border-radius: 12px;
+  background: var(--ios-card-bg);
+  overflow: hidden;
+}
+
+html[data-ios-theme] .toc-row {
+  min-height: 46px;
+  padding: 6px 12px;
+  border-radius: 0;
+  border-bottom: .5px solid var(--ios-separator-soft);
+}
+
+html[data-ios-theme] .toc-row:last-child {
+  border-bottom: 0;
+}
+
+html[data-ios-theme] .toc-row:active {
+  background: var(--ios-fill);
+}
+
+html[data-ios-theme] .toc-row.is-current {
+  background: var(--accent-soft);
+}
+
+html[data-ios-theme] .toc-row.is-current .toc-label {
+  color: var(--ios-accent);
+}
+
+html[data-ios-theme] .toc-label {
+  font-size: 12px;
+  color: var(--ink-muted);
+}
+
+html[data-ios-theme] .toc-name {
+  font-size: 15px;
+  color: var(--ink);
+}
+
+html[data-ios-theme] .book-links {
+  margin-top: 20px;
+  font-size: 13px;
+}
+
+html[data-ios-theme] .book-links a {
+  color: var(--ios-accent);
+  text-decoration: none;
+}
+
+/* 阅读页 */
+html[data-ios-theme] .reader-main {
+  padding-top: 10px;
+  padding-bottom: calc(92px + var(--safe-bottom));
+}
+
+html[data-ios-theme] .chapter-head {
+  padding: 18px 0 20px;
+}
+
+html[data-ios-theme] .chapter-label {
+  margin-bottom: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: .04em;
+  color: var(--ios-accent);
+}
+
+html[data-ios-theme] .chapter-name {
+  font-size: 26px;
+  line-height: 1.35;
+  letter-spacing: -.01em;
+}
+
+html[data-ios-theme] .chapter-meta {
+  margin-top: 8px;
+  font-size: 12px;
+  letter-spacing: 0;
+  color: var(--ink-muted);
+}
+
+html[data-ios-theme] .text-mode {
+  gap: 2px;
+  margin: -8px auto 22px;
+  padding: 2px;
+  border-radius: 9px;
+  background: var(--ios-segment-track);
+}
+
+html[data-ios-theme] .text-mode-btn {
+  min-height: 32px;
+  padding: 0 14px;
+  border-radius: 7px;
+  color: var(--ink-soft);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+html[data-ios-theme] .text-mode-btn[aria-pressed="true"] {
+  background: var(--ios-segment-thumb);
+  color: var(--ink);
+  font-weight: 600;
+  box-shadow: var(--ios-segment-shadow);
+}
+
+html[data-ios-theme] .chapter-body {
+  color: var(--ink);
+}
+
+html[data-ios-theme] .chapter-end {
+  margin-top: 36px;
+  padding-top: 20px;
+  border-top-color: var(--ios-separator-soft);
+}
+
+html[data-ios-theme] .read-toggle {
+  min-height: 38px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--ios-fill);
+  color: var(--ink-soft);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+html[data-ios-theme] .read-toggle[aria-pressed="true"] {
+  color: var(--ios-green);
+  background: color-mix(in srgb, var(--ios-green) 14%, transparent);
+}
+
+html[data-ios-theme] .rel-chip {
+  min-height: 28px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--ios-fill);
+  color: var(--ios-accent);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+html[data-ios-theme] .rel-pop {
+  border: .5px solid var(--ios-separator);
+  border-radius: 18px;
+  background: color-mix(in srgb, var(--ios-card-bg) 84%, transparent);
+  box-shadow: var(--dsw-shadow-lv3);
+}
+
+html[data-ios-theme] .rel-pop-arrow {
+  background: color-mix(in srgb, var(--ios-card-bg) 84%, transparent);
+  border-color: var(--ios-separator);
+}
+
+html[data-ios-theme] .rel-kind {
+  background: var(--accent-soft);
+  color: var(--ios-accent);
+}
+
+html[data-ios-theme] .rel-pop-close {
+  background: var(--ios-fill);
+  color: var(--ink-soft);
+}
+
+html[data-ios-theme] .reader-nav {
+  gap: 8px;
+  padding: 6px max(calc(12px + var(--safe-right)), calc((100% - var(--reader-maxw)) / 2 + 12px)) calc(6px + var(--safe-bottom)) max(calc(12px + var(--safe-left)), calc((100% - var(--reader-maxw)) / 2 + 12px));
+  border-top: .5px solid var(--ios-separator-soft);
+  background: var(--ios-glass);
+  -webkit-backdrop-filter: saturate(180%) blur(20px);
+  backdrop-filter: saturate(180%) blur(20px);
+}
+
+html[data-ios-theme] .rnav {
+  min-width: 80px;
+  min-height: 44px;
+  padding: 0 12px;
+  border-radius: 10px;
+  color: var(--ios-accent);
+  font-size: 15px;
+  font-weight: 500;
+}
+
+html[data-ios-theme] .rnav:active {
+  background: var(--ios-fill);
+}
+
+html[data-ios-theme] .rnav--toc {
+  flex: 1;
+  color: var(--ios-accent);
+  background: var(--ios-fill);
+  font-weight: 600;
+}
+
+/* 朗读控制条：iOS 浮动毛玻璃胶囊 */
+html[data-ios-theme] .tts-bar {
+  bottom: calc(58px + var(--safe-bottom));
+  min-height: 50px;
+  padding: 5px 8px 5px 14px;
+  gap: 6px;
+  border: .5px solid var(--ios-separator-soft);
+  border-radius: 22px;
+  background: var(--ios-glass);
+  color: var(--ink);
+  -webkit-backdrop-filter: saturate(180%) blur(20px);
+  backdrop-filter: saturate(180%) blur(20px);
+  box-shadow: var(--dsw-shadow-lv3);
+}
+
+html[data-ios-theme] .tts-status {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--ink-soft);
+}
+
+html[data-ios-theme] .tts-btn {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  color: var(--ink-soft);
+}
+
+html[data-ios-theme] .tts-btn:active {
+  background: var(--ios-fill);
+}
+
+html[data-ios-theme] .tts-btn--main {
+  width: 40px;
+  height: 40px;
+  background: var(--ios-accent);
+  color: #ffffff;
+}
+
+html[data-ios-theme] .tts-btn--main:active {
+  background: var(--ios-accent-pressed);
+  filter: none;
+}
+
+html[data-ios-theme] .tts-rate-menu {
+  border: .5px solid var(--ios-separator);
+  border-radius: 12px;
+  background: var(--ios-card-bg);
+  box-shadow: var(--dsw-shadow-lv3);
+}
+
+html[data-ios-theme] .tts-rate-opt {
+  min-height: 40px;
+  border-radius: 8px;
+  color: var(--ink-soft);
+  font-size: 14px;
+  font-weight: 500;
+}
+
+html[data-ios-theme] .tts-rate-opt[aria-checked="true"] {
+  background: var(--accent-soft);
+  color: var(--ios-accent);
+}
+
+/* 抽屉与设置：iOS 分组列表样式 */
+html[data-ios-theme] .sheet-backdrop {
+  background: rgba(0, 0, 0, .32);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+html[data-ios-theme] .sheet {
+  background: var(--ios-grouped-bg);
+  color: var(--ink);
+  box-shadow: var(--dsw-shadow-lv3);
+}
+
+html[data-ios-theme] .sheet-grab {
+  width: 36px;
+  height: 5px;
+  background: var(--ios-separator);
+}
+
+html[data-ios-theme] .sheet-head {
+  position: relative;
+  justify-content: center;
+  min-height: 44px;
+  padding: 4px 48px 0;
+}
+
+html[data-ios-theme] .sheet-head h2 {
+  font-size: 17px;
+  font-weight: 600;
+  letter-spacing: -.01em;
+}
+
+html[data-ios-theme] .sheet-head .icon-btn {
+  position: absolute;
+  right: 10px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: var(--ios-fill);
+  color: var(--ink-soft);
+}
+
+html[data-ios-theme] .sheet-sub {
+  padding: 0 20px;
+  font-size: 12px;
+  color: var(--ink-muted);
+}
+
+html[data-ios-theme] .sheet-body {
+  padding: 10px 16px 24px;
+}
+
+html[data-ios-theme] .settings-group {
+  border-radius: 12px;
+  overflow: hidden;
+  background: var(--ios-card-bg);
+}
+
+html[data-ios-theme] .settings-group .setting-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 48px;
+  padding: 8px 14px;
+  border-bottom: .5px solid var(--ios-separator-soft);
+}
+
+html[data-ios-theme] .settings-group .setting-row:last-child {
+  border-bottom: 0;
+}
+
+html[data-ios-theme] .setting-label {
+  font-size: 16px;
+  font-weight: 400;
+  color: var(--ink);
+}
+
+html[data-ios-theme] .stepper {
+  gap: 0;
+  padding: 2px;
+  border-radius: 9px;
+  background: var(--ios-segment-track);
+}
+
+html[data-ios-theme] .step-btn {
+  width: 38px;
+  height: 32px;
+  border-radius: 7px;
+  color: var(--ios-accent);
+  font-size: 20px;
+}
+
+html[data-ios-theme] .step-btn:active {
+  background: var(--ios-fill);
+}
+
+html[data-ios-theme] .step-value {
+  font-size: 16px;
+  font-weight: 600;
+}
+
+html[data-ios-theme] .segmented {
+  gap: 2px;
+  padding: 2px;
+  border-radius: 9px;
+  background: var(--ios-segment-track);
+}
+
+html[data-ios-theme] .seg-btn {
+  min-height: 32px;
+  padding: 0 12px;
+  border-radius: 7px;
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+html[data-ios-theme] .seg-btn[aria-pressed="true"] {
+  background: var(--ios-segment-thumb);
+  color: var(--ink);
+  font-weight: 600;
+  box-shadow: var(--ios-segment-shadow);
+}
+
+html[data-ios-theme] .segmented--rates .seg-btn {
+  padding: 0 7px;
+  font-size: 12px;
+}
+
+/* 朗读音色：iOS 行内值 + 右向 chevron，不用系统默认下拉框外观 */
+html[data-ios-theme] .voice-pick {
+  flex: 1 1 auto;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  min-width: 0;
+}
+
+html[data-ios-theme] .voice-pick .setting-select {
+  -webkit-appearance: none;
+  appearance: none;
+  flex: 0 1 auto;
+  width: auto;
+  min-width: 0;
+  max-width: 160px;
+  min-height: 32px;
+  padding: 0 20px 0 6px;
+  border: 0;
+  border-radius: 8px;
+  background-color: transparent;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='13' viewBox='0 0 8 13'%3E%3Cpath d='M1.5 1.5 6.5 6.5 1.5 11.5' fill='none' stroke='%238e8e93' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 5px center;
+  background-size: 8px 13px;
+  color: var(--ink-soft);
+  font-family: var(--font-ui);
+  font-size: 15px;
+  font-weight: 400;
+  line-height: 1.2;
+  text-align: right;
+  text-align-last: right;
+  direction: rtl;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  overflow: hidden;
+  outline: none;
+}
+
+html[data-ios-theme] .voice-pick .setting-select:active,
+html[data-ios-theme] .voice-pick .setting-select:focus {
+  background-color: var(--ios-fill);
+}
+
+html[data-ios-theme] .voice-pick .setting-select option {
+  direction: ltr;
+  color: var(--ink);
+  background: var(--ios-card-bg);
+}
+
+html[data-ios-theme] .voice-preview-btn {
+  flex: 0 0 auto;
+  min-height: 32px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--ios-fill);
+  color: var(--ios-accent);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+html[data-ios-theme] .voice-preview-btn:active {
+  background: var(--ios-fill-strong);
+}
+
+html[data-ios-theme] .setting-foot {
+  padding-top: 14px;
+  gap: 6px;
+}
+
+html[data-ios-theme] .text-link {
+  min-height: 40px;
+  padding: 0 12px;
+  color: var(--ios-accent);
+  font-size: 15px;
+  font-weight: 500;
+  text-decoration: none;
+}
+
+html[data-ios-theme] .text-link:hover {
+  text-decoration: none;
+}
+
+html[data-ios-theme] .setting-tip {
+  font-size: 12px;
+  color: var(--ink-muted);
+}
+
+/* 分组列表里的操作行（备份与恢复等） */
+html[data-ios-theme] .setting-row--action {
+  font-family: var(--font-ui);
+  font-size: 16px;
+  color: var(--ink);
+}
+html[data-ios-theme] .setting-row--action:active {
+  background: var(--ios-fill);
+}
+html[data-ios-theme] .setting-row--action .setting-label {
+  font-weight: 400;
+  color: var(--ios-accent);
+}
+html[data-ios-theme] .setting-row-value {
+  font-size: 14px;
+  font-weight: 400;
+  color: var(--ink-muted);
+}
+html[data-ios-theme] .setting-row--action .setting-row-value {
+  font-size: 15px;
+}
+
+/* 书签列表 */
+html[data-ios-theme] .sheet--bookmarks .sheet-body {
+  padding-top: 14px;
+}
+html[data-ios-theme] .sheet--bookmarks .bookmark-add-btn {
+  min-height: 46px;
+  border-radius: 12px;
+  background: var(--accent-soft);
+  color: var(--ios-accent);
+  font-size: 15px;
+  font-weight: 500;
+}
+html[data-ios-theme] .sheet--bookmarks .bookmark-add-btn:disabled {
+  opacity: .55;
+}
+html[data-ios-theme] .bookmark-list {
+  border-radius: 12px;
+  overflow: hidden;
+  background: var(--ios-card-bg);
+}
+html[data-ios-theme] .bookmark-item {
+  border-bottom: .5px solid var(--ios-separator-soft);
+}
+html[data-ios-theme] .bookmark-item:last-child {
+  border-bottom: 0;
+}
+html[data-ios-theme] .bookmark-link {
+  padding: 11px 14px;
+}
+html[data-ios-theme] .bookmark-link:active {
+  background: var(--ios-fill);
+  opacity: 1;
+}
+html[data-ios-theme] .bookmark-chap {
+  font-family: var(--font-ui);
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--ios-accent);
+}
+html[data-ios-theme] .bookmark-text {
+  font-family: var(--font-ui);
+  font-size: 15px;
+  line-height: 1.45;
+}
+html[data-ios-theme] .bookmark-del {
+  margin-right: 4px;
+  color: var(--ink-muted);
+}
+html[data-ios-theme] .bookmark-del:active {
+  background: var(--ios-fill);
+}
+html[data-ios-theme] .bookmark-empty {
+  font-size: 13px;
+  color: var(--ink-muted);
+}
+
+/* 备份与恢复 */
+html[data-ios-theme] .backup-lead {
+  font-size: 13px;
+  color: var(--ink-soft);
+}
+html[data-ios-theme] .backup-stat {
+  font-size: 16px;
+  font-weight: 400;
+}
+html[data-ios-theme] .backup-paste {
+  padding: 0;
+}
+html[data-ios-theme] .backup-paste summary {
+  min-height: 44px;
+  padding: 0 4px;
+  font-size: 15px;
+  font-weight: 500;
+  color: var(--ios-accent);
+}
+html[data-ios-theme] .backup-paste summary::after {
+  font-size: 12px;
+  color: var(--ink-muted);
+}
+html[data-ios-theme] .backup-textarea {
+  border-color: var(--ios-separator-soft);
+  background: var(--ios-card-bg);
+}
+html[data-ios-theme] .sheet--backup .backup-import-btn {
+  min-height: 44px;
+  border-radius: 12px;
+  background: var(--accent-soft);
+  color: var(--ios-accent);
+  font-size: 15px;
+  font-weight: 500;
+}
+html[data-ios-theme] .shelf-backup-btn {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  color: var(--ios-accent);
+}
+html[data-ios-theme] .shelf-backup-btn:active {
+  background: var(--ios-fill);
+}
+html[data-ios-theme] .shelf-head-actions {
+  gap: 2px;
+}
+
+/* 提示 / 启动 / 错误 */
+html[data-ios-theme] .toast {
+  padding: 10px 16px;
+  border-radius: 14px;
+  font-size: 13px;
+  font-weight: 500;
+  box-shadow: var(--dsw-shadow-lv3);
+}
+
+html[data-ios-theme] .boot-seal {
+  border-radius: 12px;
+  background: var(--ios-accent);
+  color: #ffffff;
+}
+
+html[data-ios-theme] .error-seal {
+  border-radius: 14px;
+  background: var(--accent-soft);
+  color: var(--ios-accent);
+}

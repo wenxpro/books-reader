@@ -1,0 +1,119 @@
+name: release
+
+# 统一发布流水线（四包同版本）：
+#   - 校验构建产物 / 四包元数据 / 统一版本 / 测试 / 发布包烟测
+#   - 校验 tag 与根及四个包版本一致（仅在 v* tag 上）
+#   - 打包全部四个 npm tarball 并挂到 GitHub Release
+#     （DSH 安装只需服务端 + 客户端两个 tarball；reader-core 与 host-contract 供独立端/内容站使用）
+#   - 若配置了 NPM_TOKEN secret，则发布四个包到 npm
+#
+# 触发：推送 v* tag，或手动 workflow_dispatch（只跑校验与打包，不创建 Release）。
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: 校验与打包
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: 安装 workspace 依赖
+        run: npm ci --no-audit --no-fund
+
+      - name: 同步运行时并校验构建产物
+        run: |
+          node scripts/sync-core.mjs
+          node scripts/sync-core.mjs --check
+
+      - name: 包元数据与统一版本校验
+        run: node scripts/validate-packages.mjs
+
+      - name: host-contract 测试
+        run: node --test packages/host-contract/test/*.test.mjs
+
+      - name: reader-core 测试
+        run: node --test packages/reader-core/test/*.test.mjs
+
+      - name: host-dsh-server 测试
+        run: node --test packages/host-dsh-server/test/*.test.js
+
+      - name: host-dsh-client 测试
+        run: node --test packages/host-dsh-client/test/*.test.mjs
+
+      - name: 发布包烟测
+        run: node scripts/smoke-clean-install.mjs
+
+      - name: 校验 tag 与四包统一版本一致
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: node scripts/check-release-version.mjs "$GITHUB_REF_NAME" .
+
+      - name: 打包四个 npm tarball
+        run: |
+          mkdir -p dist
+          for manifest in packages/*/package.json; do
+            dir=$(dirname "$manifest")
+            (cd "$dir" && npm pack --pack-destination "$GITHUB_WORKSPACE/dist" --silent)
+          done
+          ls -l dist
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: npm-tarballs
+          path: dist/*.tgz
+          retention-days: 14
+
+  github-release:
+    name: GitHub Release
+    needs: verify
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: npm-tarballs
+          path: dist
+
+      - name: 创建 Release 并上传 tarball
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/*.tgz
+          generate_release_notes: true
+
+  npm-publish:
+    name: npm publish（有 NPM_TOKEN 时）
+    needs: verify
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          registry-url: "https://registry.npmjs.org"
+
+      - name: 发布四个包
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: |
+          if [ -z "$NODE_AUTH_TOKEN" ]; then
+            echo "未配置 NPM_TOKEN，跳过 npm publish（GitHub Release 的 tarball 仍可用）"
+            exit 0
+          fi
+          for manifest in packages/host-contract/package.json packages/reader-core/package.json packages/host-dsh-server/package.json packages/host-dsh-client/package.json; do
+            dir=$(dirname "$manifest")
+            (cd "$dir" && npm publish --access public --provenance=false)
+          done

@@ -1,0 +1,10 @@
+# Bundle patch：一次安装同时插入服务端与客户端两行。
+# 客户端行只挂浏览器半侧，配置由服务端行的 Config 统一管理。
+- insert:
+    - id: books-reader
+      name: '@wenxpro/dsh-books-reader'
+      config:
+        enabled: true
+        booksDir: ''   # 外部 books-zh 仓库根目录；在「书房」引导页或「插件 → 书房」配置中选择
+    - id: books-reader-client
+      name: '@wenxpro/dsh-books-reader-client'

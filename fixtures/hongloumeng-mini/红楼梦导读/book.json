@@ -1,0 +1,23 @@
+{
+  "id": "hongloumeng-daodu",
+  "title": "红楼梦导读",
+  "author": "books-zh",
+  "era": "今人",
+  "type": "commentary",
+  "unit": "篇",
+  "about": ["hongloumeng"],
+  "blurb": "配合《红楼梦》脂评本阅读的原创导读。夹具仅节选第一回精读一的开头两段。",
+  "links": [
+    { "label": "夹具说明", "href": "../红楼梦导读/README.md" }
+  ],
+  "editions": [
+    {
+      "id": "main",
+      "dir": "正文",
+      "name": "导读本",
+      "fullName": "红楼梦导读 · 夹具节选",
+      "recommended": true,
+      "note": "夹具仅节选开头两段；原文来自 books-zh 红楼梦导读/正文/002-第一回精读一.md。"
+    }
+  ]
+}

@@ -1,0 +1,19 @@
+# 依赖与构建产物
+node_modules/
+www/
+android/.gradle/
+android/build/
+android/app/build/
+android/capacitor-cordova-android-plugins/build/
+android/local.properties
+android/app/src/main/assets/
+ios/App/Pods/
+ios/App/App/public/
+ios/App/App/capacitor.config.json
+ios/App/App.xcworkspace/
+ios/App/build/
+ios/build/
+ios/DerivedData/
+*.xcuserdatad/
+*.xcuserstate
+.DS_Store
