@@ -1,0 +1,117 @@
+# 阅读器下一步：划线模式与 Vite 构建
+
+> 状态：设计记录（2026-12-19）——已确认方向，代码尚未按本文改造。当前实现仍以现有功能与 README 为准。
+
+## 1. 划线 / 笔记交互：显式进入划线模式
+
+### 现状问题
+
+- 当前在原文 / 对照模式下，任意选区（长按、拖动）都会触发 `selectionchange` 并弹出贴近选区的 `.selection-bar`（「划线」/「写笔记」）。
+- 在 iPad / Android 真机上，长按选字会先触发系统原生选区与菜单（拷贝、查询、翻译、选区手柄）；自绘浮条与系统菜单竞争位置，普通复制 / 查词选字也会弹出划线入口，交互意图混乱。
+
+### 已定方向
+
+- 普通阅读状态下不再因选区自动弹操作条；改为点击阅读页的「划线」入口进入「划线模式」，只在模式内响应选区。
+- 不再使用贴近选区的浮动条，改为固定在可视区底部的模式操作条（避开安全区与软键盘，复用 `--keyboard-inset`），避免和系统选区菜单抢位置。
+- 系统选区与原生菜单仍交给系统管理，不拦截长按 / 拷贝 / 查询；划线模式只负责把当前选区映射为原文 / 对照原文的段落序号与字符区间。
+
+### 目标流程
+
+1. 阅读页顶栏新增「划线」按钮（仅原文 / 对照模式可用；白话模式隐藏或禁用并提示，沿用「白话不支持按字符区间划线」的规则）。
+2. 点击后进入划线模式：顶栏按钮高亮（`aria-pressed`）；底部出现模式条，显示「划线模式 · 请选择要划线的文字」与「退出划线」。
+3. 用户在正文长按 / 拖动选择文字（系统选区与菜单正常出现）；选中合法原文 / 对照原文段落后，模式条显示选中片段并可操作：
+   - 「划线」：保存纯高亮（`note: ''`），保存成功后退出划线模式；
+   - 「写笔记」：打开现有笔记编辑面板；保存后退出划线模式回到阅读页；
+   - 未选中文字、选区跨段、选到非原文内容或处于白话模式时，操作保持不可用。
+4. 退出方式：点「退出划线」、再次点顶栏「划线」、路由切换、打开其它面板（目录 / 书签 / 笔记与划线 / 设置 / 备份），或把正文版本切到白话时，退出划线模式并清理选区与模式条。
+5. 划线模式按单次操作设计：保存成功后回到普通阅读模式；需要继续划线时再次点击顶栏「划线」。
+6. 普通模式下系统选字只用于复制 / 查询等，不触发任何划线 UI；点击正文已有高亮仍打开笔记 / 删除面板（保持现有行为）。
+
+### 数据与兼容
+
+- 继续使用现有 `annotations` 结构与字段（`id, bookId, editionId, chapter, paragraph, start, end, exact, note, createdAt, updatedAt`），不改 localStorage key、备份格式 `books-zh-backup` v2 与 v1 兼容规则。
+- 同一区间已有记录时不重复创建：点「划线」提示已划线；点「写笔记」编辑该条笔记（沿用现有 `addHighlightFromSelection` 的合并语义）。
+- 存量划线在普通阅读模式正常显示，可点击编辑 / 删除；笔记与划线面板、备份导入导出无需迁移。
+
+### 实现要点（后续代码阶段）
+
+- 顶栏增加「划线」入口（`data-action` 名称实现时定）与 `aria-pressed`；引入明确的划线模式状态。
+- `onSelectionChange` 仅在划线模式、面板关闭、关系气泡关闭且处于原文 / 对照模式时响应；普通模式不创建、不显示操作条。
+- 底部模式条复用安全区与 `--keyboard-inset` 避让；模式条需处理朗读条、底部章节导航和软键盘的遮挡关系。
+- 写笔记面板取消返回时：若仍在划线模式内保留模式（选区丢失则回到未选中提示态），保存后退出模式。
+- 原 `.selection-bar` 的贴选区定位逻辑废弃或改造成底部模式条；相关测试与真机验证一并更新。
+
+### 待确认细节
+
+- 顶栏「划线」图标与文案（「划线」/「高亮」）及模式条文案；
+- 是否提供「连续划线模式」（保存后不退出），默认按单次退出设计；
+- 写笔记保存后的 Toast 文案。
+
+### 验收清单
+
+- iPad / Android 真机 + 桌面：普通模式长按 / 选字不出现自定义操作条；点击「划线」后出现模式条，系统选区可用；选中后「划线」「写笔记」可用；保存、取消、退出、路由切换、切白话、横竖屏、朗读条存在时均正常。
+- 已有划线点击编辑 / 删除、笔记与划线列表、备份 v2 导出 / 导入与 v1 兼容回归通过，无残留测试数据。
+
+## 2. Vite 引入（已定必要，待实现）
+
+### 结论
+
+- 引入 Vite 作为 `packages/reader-core` 的构建工具（开发与打包），替代当前「零构建静态文件直接发布」的方式。
+- 本轮仅确定 Vite 构建链路；是否引入 Vue / React 等框架及样式组件库，待 §3 讨论后再定。第一阶段保持原生 JS + CSS 变量，不改变阅读器功能与 DOM 结构。
+
+### 必须保持的契约（硬约束）
+
+- URL / 路径：`/reader/index.html`（独立 Web / PWA）、`/books-reader/reader/index.html`（DSH 插件）、`https://localhost/reader/index.html`（Capacitor iOS / Android）；构建资源使用相对路径，不写死站点根路径。
+- 宿主契约 `books-reader-host/1` 与 `host-manifest.json`：入口 `index.html`；样式顺序 `style.css → host/dsh-base.css → theme-ios.css → host/dsh-final.css`；`host/dsh-embed.js` 必须在 `<head>` 同步执行（Vite 默认模块脚本延迟，需保留同步桥接脚本或单独入口，避免 DSH 主题闪烁）。
+- `theme-ios.css` 是唯一 iOS 外观来源，`host/*.css` 仍由 `html[data-dsh-embed]` 限定；Vite 拆分 CSS 时保持加载顺序，或保留这些 CSS 为静态文件引用。
+- 内容仍来自外置目录（`--content` / `BOOKS_DIR`）；`build-data` 产物 `data/library.json`、`data/relations.json`、`data/search-index.json` 与仓库解耦，阅读器 npm 包不打包书稿与搜索索引。
+- 保留 `sw.js` Service Worker 预缓存与离线导航回退、PWA manifest 与图标、`vendor/capacitor.js` 原生桥。
+- `host-dsh-server` 与 `server.mjs` 的静态白名单继续只放行声明资源；npm 四包同版本、单 tag 产出四个 tarball 的发布方式不变。
+
+### 迁移步骤（建议）
+
+1. **Vite 基础构建（行为等价）**
+   - 在 `packages/reader-core` 增加 Vite 配置与入口；推荐第一阶段**固定产物文件名**（沿用 `app.js`、`style.css`、`theme-ios.css`、`host/*` 等），或产出 asset manifest 并让静态服务 / 白名单消费，避免直接引入哈希文件名破坏现有 `host-contract` 白名单、`host-dsh-server` 路由、`sw.js` 预缓存与测试。
+   - 统一各宿主的产物来源：`host-dsh-server` 的内置运行时（`scripts/sync-core.mjs`）、`server.mjs`、`apps/mobile/scripts/build-web.mjs` 均从 reader-core 构建产物复制；保留 `packages/reader-core/package.json` 的 `files` 白名单习惯。
+   - 保留 `host/dsh-embed.js` 首屏同步执行与 CSS 顺序；`sw.js` 预缓存清单与版本策略适配构建产物；`manifest.webmanifest`、图标、`vendor/` 仍随包发布。
+   - `scripts/precommit.sh`、CI 与发布烟测增加 Vite 构建及产物一致性检查；同步更新 `README.md`、`docs/host-contract.md`、`packages/reader-core/README.md`、`apps/mobile/README.md`。
+2. **哈希与缓存策略（后续可选）**
+   - 若启用文件名哈希，由构建 manifest 驱动 `host-contract` / 静态路由白名单与 Service Worker 预缓存清单；保留入口 `index.html` 与内容数据 URL。
+
+### 预计影响文件
+
+- reader-core：`index.html`、`app.js`、`style.css`、`theme-ios.css`、`host/*`、`vendor/capacitor.js`、`sw.js`、`manifest.webmanifest`、`package.json`、`server.mjs`、`host-manifest.json`、`test/*`；
+- 宿主：`packages/host-contract/index.js`、`packages/host-dsh-server/src/index.js`、`packages/host-dsh-server/lib/reader-core`（生成物）、`scripts/sync-core.mjs`；
+- 移动端：`apps/mobile/scripts/build-web.mjs`，以及 Capacitor `ios` / `android` 的 public 资源同步（`cap sync` 流程不变）；
+- 工程：根 `package.json`、`scripts/precommit.sh`、`scripts/validate-packages.mjs`、`scripts/smoke-clean-install.mjs`、GitHub Actions。
+
+### 风险
+
+- 资源命名 / 顺序变化导致 DSH 嵌入主题闪烁或白名单 404；
+- Service Worker 旧缓存残留（外壳与正文缓存版本需同步升级）；
+- 原生 App 打包目录与 DSH 内置运行时不同步；
+- 与划线交互重构并行时需分阶段回归：先保证行为等价，再改交互。
+
+## 3. 样式与组件方案（待讨论，未定）
+
+- 现状：原生 CSS + 设计令牌（`style.css`、`theme-ios.css`、`host/dsh-*.css`），组件为 HTML 模板 + 原生事件，无框架 / UI 库依赖。
+- 已定：引入 Vite 构建（§2）。
+- **未定**：是否引入组件库 / 前端框架、选哪一套；先讨论再决定是否引入组件层。
+- 讨论维度：
+  - 移动端触摸、软键盘、选区与原生输入体验（iPad / Android 真机一致性）；
+  - 与现有 iOS 主题令牌、DSH 宿主令牌的适配成本和样式覆盖量；
+  - 包体积与首屏启动（内置 WebView、DSH iframe、PWA 离线）；
+  - 组件粒度与长期维护性（搜索、抽屉、设置列表、阅读控件等）；
+  - 测试、依赖与发布复杂度（四包同版本、Capacitor 与宿主嵌入）。
+- 候选方向（仅记录，未选型）：
+  1. 保持原生 CSS / JS，只引入 Vite 打包，自建轻量组件 / 模板；
+  2. Vite + Vue 3 + 移动端组件库（如 Vant），按需覆盖主题令牌；
+  3. Vite + React + 移动端组件库；
+  4. Web Components 组件层（框架无关，便于嵌入）；
+  5. 继续手写 CSS 与 HTML，不引入组件库。
+- 决策时点：先完成划线模式改造与 Vite-only 迁移（行为等价），再根据实际痛点决定是否引入框架 / 组件库。
+
+## 4. 当前状态与下一步
+
+- 截至本文档写入时，以上仅为文档计划，代码尚未改造。
+- 建议实施顺序：先完成划线模式交互改造并真机验收；再进行 Vite-only 构建迁移并回归四类宿主；样式 / 组件库方案在讨论后单独实施。
