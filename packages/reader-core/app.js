@@ -12,6 +12,7 @@ import { searchContent, highlightSegments, parseSearchTerms } from './lib/search
 import { createSpeechController, buildSpeechSegments, listLocalMandarinVoices, stripSpeechAnnotations } from './lib/tts.js';
 import { nativeTtsAvailable, createNativeSpeechController } from './lib/tts-native.js';
 import { installHostBridge } from './lib/host-bridge.js';
+import { markModeAllowed, markBarState, MARK_PLAIN_TOAST } from './lib/mark-mode.js';
 
 const appEl = document.getElementById('app');
 const sheetRoot = document.getElementById('sheet-root');
@@ -43,7 +44,7 @@ const ttsOptions = {
 const tts = (nativeTtsAvailable() ? createNativeSpeechController(ttsOptions) : null) || createSpeechController(ttsOptions);
 
 const CHAPTER_CACHE = 'books-zh-chapters-v2';
-const READER_BUILD = '2026.12.18c';
+const READER_BUILD = '2026.12.20a';
 const REL_KIND_LABELS = {
   theme: '主题', character: '人物', plot: '情节', commentary: '解读',
   allusion: '典故', textual: '版本', reading: '读法',
@@ -68,7 +69,9 @@ let searchDebounce = 0;
 let searchQuery = '';
 let pendingSelection = null;
 let noteEditorState = null;
-let selectionBarEl = null;
+let markMode = false;          // 显式划线模式：只在模式内响应选区，普通阅读不弹任何划线 UI
+let markBarEl = null;
+let markBarGuardUntil = 0;     // 点底部模式条按钮的宽限期：系统收起选区引发的事件不清掉待保存选区
 // 屏幕顶部正在读的位置：段落下标 + 在该段内的相对位置；换文字版本、横竖屏切换时用它重新定位
 let viewAnchor = { p: 0, fraction: 0 };
 const VIEW_TOP_SAFE = 72;
@@ -91,6 +94,7 @@ const ICONS = {
   bookmark: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6.5 4.5h11a1 1 0 0 1 1 1v14l-6.5-4.2-6.5 4.2v-14a1 1 0 0 1 1-1z"/></svg>',
   search: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="6.4"/><path d="m16 16 4.6 4.6"/></svg>',
   note: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 19.5h4L19 9a2.12 2.12 0 0 0-3-3L5.5 16.5l-1 3z"/><path d="m14.5 7.5 3 3"/></svg>',
+  mark: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 11-6 6v3h9l3-3"/><path d="m22 12-4.6 4.6a2 2 0 0 1-2.8 0l-5.2-5.2a2 2 0 0 1 0-2.8L14 4"/></svg>',
   headphones: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 14v-2a7.5 7.5 0 0 1 15 0v2"/><rect x="3.2" y="13.2" width="4.2" height="7" rx="1.6"/><rect x="16.6" y="13.2" width="4.2" height="7" rx="1.6"/></svg>',
   play: '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.2v13.6a.6.6 0 0 0 .9.5l11-6.8a.6.6 0 0 0 0-1l-11-6.8a.6.6 0 0 0-.9.5z"/></svg>',
   pause: '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6.5" y="5" width="3.6" height="14" rx="1.2"/><rect x="13.9" y="5" width="3.6" height="14" rx="1.2"/></svg>',
@@ -674,6 +678,7 @@ function readerView(book, edition, chapter, paragraphs, plainParagraphs, relEndp
   const unit = bookUnit(book);
   const mode = effectiveTextMode(plainParagraphs);
   const hasPlain = !!(plainParagraphs && plainParagraphs.length);
+  const canMark = markModeAllowed(mode);
   const modeSwitch = hasPlain
     ? '<div class="text-mode" role="group" aria-label="正文版本">' +
         modeBtn('original', '原文', mode) +
@@ -705,6 +710,7 @@ function readerView(book, edition, chapter, paragraphs, plainParagraphs, relEndp
       '<div class="reader-top-title"><span>' + esc(book.title) + '</span><small>' + esc(edition.name) + ' · ' + chapter.n + ' / ' + edition.chapterCount + '</small></div>' +
       '<button type="button" class="icon-btn tts-top-btn" id="tts-top-btn" data-action="tts-toggle" aria-label="开始朗读" aria-pressed="false" title="朗读本' + esc(unit) + '">' + icon('headphones') + '</button>' +
       '<button type="button" class="icon-btn bookmark-btn" data-action="bookmarks" aria-label="书签" title="书签" aria-haspopup="dialog">' + icon('bookmark') + '</button>' +
+      '<button type="button" class="icon-btn mark-top-btn" id="mark-top-btn" data-action="mark-mode" aria-label="划线" title="' + (canMark ? '划线' : '白话模式不支持划线') + '" aria-pressed="false"' + (canMark ? '' : ' aria-disabled="true"') + '>' + icon('mark') + '</button>' +
       '<button type="button" class="icon-btn note-top-btn" data-action="annotations" aria-label="笔记与划线" title="笔记与划线" aria-haspopup="dialog">' + icon('note') + '</button>' +
       '<button type="button" class="icon-btn text-btn" data-action="settings" aria-label="阅读设置" aria-haspopup="dialog">Aa</button>' +
     '</header>' +
@@ -916,6 +922,12 @@ function rerenderChapterBody(anchor) {
   ttsScrollParagraph = null;
   updateProgressBar();
   onScroll();
+  syncMarkTopButton();
+  // 正文 DOM 已替换，原选区失效：若还在划线模式内，回到未选中提示态
+  if (markMode) {
+    pendingSelection = null;
+    renderMarkBar({ selectionPresent: false, inBody: false });
+  }
 }
 
 function setTextMode(mode) {
@@ -925,6 +937,8 @@ function setTextMode(mode) {
   const anchor = readerCtx ? scrollAnchor() : null;
   if (readerCtx && tts.getInfo().state !== 'idle') tts.stop();
   updateSettings({ textMode: mode });
+  // 切到白话时划线模式不可用，直接退出并清理
+  if (markMode && !markModeAllowed(effectiveTextMode(readerCtx ? readerCtx.plainParagraphs : null))) exitMarkMode();
   rerenderChapterBody(anchor);
 }
 
@@ -1242,8 +1256,10 @@ function selectTtsRate(value) {
 function showSheet(kind, html) {
   if (rateMenuOpen) setRateMenu(false);
   if (relationPopoverOpen) closeRelationPopover();
+  // 打开其它面板（目录 / 书签 / 笔记与划线 / 设置 / 备份…）时退出划线模式；
+  // 只有从划线模式打开的「写笔记」面板保留模式，取消后回到模式条，保存后退出。
+  if (markMode && kind !== 'note') exitMarkMode();
   pendingSelection = null;
-  hideSelectionBar();
   if (sheetRoot.hidden) lastFocus = document.activeElement;
   sheetKind = kind;
   sheetRoot.innerHTML = html;
@@ -1265,6 +1281,11 @@ function closeSheet() {
   document.documentElement.classList.remove('sheet-open');
   if (lastFocus && typeof lastFocus.focus === 'function') lastFocus.focus();
   lastFocus = null;
+  // 划线模式内取消「写笔记」：回到模式条（原选区已清空，显示未选中提示态）
+  if (markMode && readerCtx) {
+    pendingSelection = null;
+    renderMarkBar({ selectionPresent: false, inBody: false });
+  }
 }
 
 function endpointMatchesContext(ep, ctx) {
@@ -1700,22 +1721,115 @@ function clearNativeSelection() {
   } catch (err) { /* ignore */ }
 }
 
-function hideSelectionBar() {
-  if (selectionBarEl) selectionBarEl.hidden = true;
+// ---------- 划线模式：底部模式条 ----------
+
+function ensureMarkBar() {
+  if (markBarEl) return markBarEl;
+  markBarEl = document.createElement('div');
+  markBarEl.className = 'mark-bar';
+  markBarEl.id = 'mark-bar';
+  markBarEl.setAttribute('role', 'region');
+  markBarEl.setAttribute('aria-label', '划线模式');
+  markBarEl.hidden = true;
+  markBarEl.innerHTML =
+    '<div class="mark-bar-info">' +
+      '<span class="mark-bar-badge">划线模式</span>' +
+      '<span class="mark-bar-status" id="mark-bar-status" aria-live="polite"></span>' +
+    '</div>' +
+    '<div class="mark-bar-actions">' +
+      '<button type="button" class="mark-btn mark-btn--exit" data-action="mark-exit">退出划线</button>' +
+      '<button type="button" class="mark-btn" data-action="hl-note" disabled>写笔记</button>' +
+      '<button type="button" class="mark-btn mark-btn--primary" data-action="hl-only" disabled>划线</button>' +
+    '</div>';
+  // 点模式条按钮时不让系统把选区收起，并给 selectionchange 一个宽限期：
+  // 否则 iOS 会在 click 之前清掉选区，待保存的 pendingSelection 就丢了。
+  const holdSelection = function (e) {
+    if (e.target && e.target.closest && e.target.closest('[data-action]')) {
+      e.preventDefault();
+      markBarGuardUntil = Date.now() + 450;
+    }
+  };
+  markBarEl.addEventListener('pointerdown', holdSelection);
+  markBarEl.addEventListener('mousedown', holdSelection);
+  document.body.appendChild(markBarEl);
+  return markBarEl;
 }
 
-function ensureSelectionBar() {
-  if (selectionBarEl) return selectionBarEl;
-  selectionBarEl = document.createElement('div');
-  selectionBarEl.className = 'selection-bar';
-  selectionBarEl.hidden = true;
-  selectionBarEl.innerHTML =
-    '<button type="button" class="selection-btn" data-action="hl-only">划线</button>' +
-    '<button type="button" class="selection-btn selection-btn--primary" data-action="hl-note">写笔记</button>';
-  selectionBarEl.addEventListener('pointerdown', function (e) { e.preventDefault(); });
-  selectionBarEl.addEventListener('mousedown', function (e) { e.preventDefault(); });
-  document.body.appendChild(selectionBarEl);
-  return selectionBarEl;
+function syncMarkTopButton() {
+  const btn = document.getElementById('mark-top-btn');
+  if (!btn) return;
+  const allowed = markModeAllowed(readerTextMode());
+  btn.setAttribute('aria-pressed', markMode ? 'true' : 'false');
+  if (allowed) btn.removeAttribute('aria-disabled');
+  else btn.setAttribute('aria-disabled', 'true');
+  btn.title = allowed ? (markMode ? '退出划线模式' : '划线') : '白话模式不支持划线';
+}
+
+// 当前系统选区概况：是否有非空选区、选区是否落在正文内（用于区分「未选中」与「选了但不合法」）
+function selectionFlags() {
+  const sel = window.getSelection ? window.getSelection() : null;
+  const selectionPresent = !!(sel && !sel.isCollapsed && sel.rangeCount);
+  let inBody = false;
+  if (selectionPresent) {
+    const body = document.querySelector('.chapter-body');
+    const range = sel.getRangeAt(0);
+    inBody = !!(body && range && body.contains(range.commonAncestorContainer));
+  }
+  return { selectionPresent: selectionPresent, inBody: inBody };
+}
+
+function renderMarkBar(flags) {
+  if (!markMode || !readerCtx) return;
+  const bar = ensureMarkBar();
+  const state = markBarState(pendingSelection, flags || { selectionPresent: false, inBody: false });
+  bar.hidden = false;
+  bar.classList.toggle('is-ready', state.kind === 'valid');
+  bar.classList.toggle('is-invalid', state.kind === 'invalid');
+  const status = document.getElementById('mark-bar-status');
+  if (status) status.textContent = state.text;
+  const noteBtn = bar.querySelector('[data-action="hl-note"]');
+  const markBtn = bar.querySelector('[data-action="hl-only"]');
+  if (noteBtn) noteBtn.disabled = !state.canNote;
+  if (markBtn) markBtn.disabled = !state.canMark;
+}
+
+function enterMarkMode() {
+  if (markMode || !readerCtx || document.body.dataset.view !== 'read') return;
+  if (!markModeAllowed(readerTextMode())) { showToast(MARK_PLAIN_TOAST); return; }
+  if (rateMenuOpen) setRateMenu(false);
+  if (relationPopoverOpen) closeRelationPopover();
+  markMode = true;
+  pendingSelection = null;
+  markBarGuardUntil = 0;
+  clearNativeSelection();
+  document.body.classList.add('mark-mode');
+  ensureMarkBar();
+  syncMarkTopButton();
+  renderMarkBar({ selectionPresent: false, inBody: false });
+}
+
+function exitMarkMode() {
+  if (!markMode) return;
+  markMode = false;
+  pendingSelection = null;
+  markBarGuardUntil = 0;
+  document.body.classList.remove('mark-mode');
+  if (markBarEl) markBarEl.hidden = true;
+  clearNativeSelection();
+  syncMarkTopButton();
+}
+
+function updateMarkBarFromSelection() {
+  if (!markMode || !readerCtx) return;
+  // 面板或关系气泡打开时不响应选区
+  if (!sheetRoot.hidden || !popoverEl.hidden || relationPopoverOpen) return;
+  if (Date.now() < markBarGuardUntil) {
+    scheduleMarkSync(markBarGuardUntil - Date.now() + 80);
+    return;
+  }
+  const flags = selectionFlags();
+  pendingSelection = flags.selectionPresent ? selectionContext() : null;
+  renderMarkBar(flags);
 }
 
 // 把正文 DOM 的边界点 (node, offset) 映射为原始段落字符串（\n 渲染为 <br>）的下标。
@@ -1802,36 +1916,23 @@ function selectionContext() {
   return { paragraph: startInfo.paragraph, start: start, end: end, exact: exact };
 }
 
-let selectionTimer = 0;
-function updateSelectionBar() {
-  if (!readerCtx || !sheetRoot.hidden || !popoverEl.hidden) { hideSelectionBar(); return; }
-  const sel = window.getSelection ? window.getSelection() : null;
-  if (!sel || sel.isCollapsed || !sel.rangeCount) { hideSelectionBar(); return; }
-  const ctx = selectionContext();
-  if (!ctx) { hideSelectionBar(); return; }
-  pendingSelection = ctx;
-  const bar = ensureSelectionBar();
-  bar.hidden = false;
-  const rect = sel.getRangeAt(0).getBoundingClientRect();
-  const vw = window.innerWidth;
-  const vh = window.innerHeight;
-  const bw = bar.offsetWidth || 148;
-  const bh = bar.offsetHeight || 38;
-  let left = rect.left + rect.width / 2 - bw / 2;
-  left = Math.max(10, Math.min(vw - bw - 10, left));
-  let top = rect.top - bh - 10;
-  if (top < 8) top = rect.bottom + 10;
-  top = Math.min(top, vh - bh - 8);
-  bar.style.left = Math.round(left) + 'px';
-  bar.style.top = Math.round(Math.max(8, top)) + 'px';
+let markSyncTimer = 0;
+function scheduleMarkSync(delay) {
+  if (markSyncTimer) clearTimeout(markSyncTimer);
+  markSyncTimer = setTimeout(function () {
+    markSyncTimer = 0;
+    updateMarkBarFromSelection();
+  }, delay);
 }
 
+// 普通阅读模式不响应选区：不创建、不显示任何划线 UI；只有划线模式内才同步底部模式条。
 function onSelectionChange() {
-  if (selectionTimer) clearTimeout(selectionTimer);
-  selectionTimer = setTimeout(function () {
-    selectionTimer = 0;
-    updateSelectionBar();
-  }, 70);
+  if (!markMode) return;
+  if (Date.now() < markBarGuardUntil) {
+    scheduleMarkSync(markBarGuardUntil - Date.now() + 80);
+    return;
+  }
+  scheduleMarkSync(70);
 }
 
 function addHighlightFromSelection(sel, note) {
@@ -1909,7 +2010,6 @@ function openNoteSheet(selection, annotationId, returnTo) {
   }
   noteEditorState = { selection: selection || null, annotationId: annotationId || null, returnTo: returnTo || 'reader' };
   pendingSelection = null;
-  hideSelectionBar();
   clearNativeSelection();
   showSheet('note', noteSheetHtml(quote, note, locationLabel, !!existing));
   const ta = document.getElementById('note-text');
@@ -1940,6 +2040,8 @@ function saveNoteFromSheet() {
   }
   if (!saved) { showToast('保存失败，请重新选择文字'); return; }
   noteEditorState = null;
+  // 划线模式内写完笔记：保存后退出模式，回到普通阅读
+  if (markMode) exitMarkMode();
   if (editor.returnTo === 'annotations') {
     openAnnotationsSheet();
   } else {
@@ -1962,6 +2064,7 @@ function removeAnnotationAndRefresh(id, target) {
     showToast('已删除划线');
   }
   noteEditorState = null;
+  if (markMode) exitMarkMode();
   if (target === 'notes') openAnnotationsSheet(); else closeSheet();
 }
 
@@ -1998,7 +2101,7 @@ function openAnnotationsSheet() {
       '<div class="sheet-body">' +
         (list.length
           ? '<ol class="annotation-list">' + rows + '</ol>'
-          : '<p class="annotation-empty">还没有笔记或划线。在正文中选中文字，点「划线」或「写笔记」。</p>') +
+          : '<p class="annotation-empty">还没有笔记或划线。在正文顶栏点「划线」进入划线模式，选中文字后再点「划线」或「写笔记」。</p>') +
       '</div>' +
     '</section>');
 }
@@ -2242,7 +2345,6 @@ function flushReader() {
 
 function onScroll() {
   if (relationPopoverOpen) closeRelationPopover();
-  if (pendingSelection) hideSelectionBar();
   if (!readerCtx) return;
   updateProgressBar();
   if (scrollTimer) clearTimeout(scrollTimer);
@@ -2350,12 +2452,12 @@ function onRoute() {
   const seq = ++renderSeq;
 
   flushReader();
+  if (markMode) exitMarkMode();
   readerCtx = null;
   rateMenuOpen = false;
   if (relationPopoverOpen) closeRelationPopover();
   closeSheet();
   pendingSelection = null;
-  hideSelectionBar();
   clearNativeSelection();
   window.scrollTo(0, 0);
   document.body.dataset.view = route.name;
@@ -2437,8 +2539,14 @@ function onKeydown(e) {
     closeSheet();
     return;
   }
+  if (e.key === 'Escape' && markMode) {
+    e.preventDefault();
+    exitMarkMode();
+    return;
+  }
   if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
   if (!readerCtx || !sheetRoot.hidden) return;
+  if (markMode) return; // 划线模式内方向键不翻章
   const tag = (e.target && e.target.tagName) || '';
   if (tag === 'INPUT' || tag === 'TEXTAREA') return;
   const book = findBook(readerCtx.bookId);
@@ -2463,7 +2571,21 @@ function onClick(e) {
     if (action === 'close-sheet') { e.preventDefault(); closeSheet(); return; }
     if (action === 'search') { e.preventDefault(); openSearchSheet(); return; }
     if (action === 'annotations') { e.preventDefault(); openAnnotationsSheet(); return; }
+    if (action === 'mark-mode') {
+      e.preventDefault();
+      if (!readerCtx) return;
+      if (markMode) { exitMarkMode(); return; }
+      if (!markModeAllowed(readerTextMode())) { showToast(MARK_PLAIN_TOAST); return; }
+      enterMarkMode();
+      return;
+    }
+    if (action === 'mark-exit') {
+      e.preventDefault();
+      exitMarkMode();
+      return;
+    }
     if (action === 'open-note') {
+      if (markMode) return; // 划线模式内只响应选区，避免选字时误触已有划线
       e.preventDefault();
       const id = actionEl.getAttribute('data-hl') || '';
       if (id) openNoteSheet(null, id, 'reader');
@@ -2471,25 +2593,25 @@ function onClick(e) {
     }
     if (action === 'hl-only') {
       e.preventDefault();
+      if (!markMode || !readerCtx || !pendingSelection) return;
       const sel = pendingSelection;
-      pendingSelection = null;
-      if (!sel) return;
       const existing = listAnnotations(app.state, readerCtx.bookId, readerCtx.editionId).find(function (a) {
         return a.chapter === readerCtx.n && a.paragraph === sel.paragraph && a.start === sel.start && a.end === sel.end;
       });
-      hideSelectionBar();
-      clearNativeSelection();
-      if (existing) { showToast('这段文字已经划线'); return; }
+      if (existing) {
+        exitMarkMode();
+        showToast('这段文字已经划线');
+        return;
+      }
       const a = addHighlightFromSelection(sel, '');
+      exitMarkMode();
       if (a) showToast('已划线 · 可在「笔记与划线」中查看');
       return;
     }
     if (action === 'hl-note') {
       e.preventDefault();
-      const sel = pendingSelection;
-      pendingSelection = null;
-      if (!sel) return;
-      openNoteSheet(sel, null, 'reader');
+      if (!markMode || !pendingSelection) return;
+      openNoteSheet(pendingSelection, null, 'reader');
       return;
     }
     if (action === 'edit-note') {
@@ -2538,6 +2660,7 @@ function onClick(e) {
       return;
     }
     if (action === 'open-relations') {
+      if (markMode) return; // 划线模式内不弹关联气泡，专心选字
       e.preventDefault();
       openRelationPopover(actionEl);
       return;
@@ -2735,13 +2858,14 @@ async function boot() {
 let readerSwipe = null;
 document.addEventListener('touchstart', function (e) {
   readerSwipe = null;
+  if (markMode) return; // 划线模式内禁用横滑翻章
   if (!e.touches || e.touches.length !== 1) return;
   if (document.body.dataset.view !== 'read' || !readerCtx) return;
   if (relationPopoverOpen || document.documentElement.classList.contains('sheet-open')) return;
   const t = e.touches[0];
   if (t.clientX < 28 || t.clientX > window.innerWidth - 28) return;
   const target = e.target;
-  if (target && target.closest && target.closest('a, button, input, select, textarea, .rel-pop, .sheet, .tts-bar, .reader-nav, .reader-top')) return;
+  if (target && target.closest && target.closest('a, button, input, select, textarea, .rel-pop, .sheet, .tts-bar, .mark-bar, .reader-nav, .reader-top')) return;
   const sel = window.getSelection && window.getSelection();
   if (sel && !sel.isCollapsed) return;
   readerSwipe = { x: t.clientX, y: t.clientY, time: Date.now() };
@@ -2749,6 +2873,7 @@ document.addEventListener('touchstart', function (e) {
 document.addEventListener('touchend', function (e) {
   const start = readerSwipe;
   readerSwipe = null;
+  if (markMode) return;
   if (!start || !readerCtx) return;
   const t = e.changedTouches && e.changedTouches[0];
   if (!t || Date.now() - start.time > 700) return;
@@ -2781,6 +2906,10 @@ if (toastEl) {
 }
 document.addEventListener('keydown', onKeydown);
 document.addEventListener('selectionchange', onSelectionChange);
+// 拖动系统选区手柄时个别 WebView 的 selectionchange 会滞后，抬手后再补一次同步
+document.addEventListener('touchend', function () {
+  if (markMode && Date.now() >= markBarGuardUntil) onSelectionChange();
+}, { passive: true });
 window.addEventListener('hashchange', onRoute);
 window.addEventListener('scroll', onScroll, { passive: true });
 window.addEventListener('resize', onResize, { passive: true });

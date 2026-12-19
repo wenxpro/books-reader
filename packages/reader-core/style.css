@@ -2237,6 +2237,7 @@ html.sheet-open .toast {
   .reader-top,
   .reader-nav,
   .tts-bar,
+  .mark-bar,
   .text-mode,
   .mode-empty,
   .read-progress,
@@ -3243,6 +3244,60 @@ html[data-theme] .has-tts .reader-main {
   padding-bottom: calc(138px + var(--safe-bottom));
 }
 
+html[data-theme] .mark-top-btn[aria-pressed="true"] {
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+
+html[data-theme] .mark-bar {
+  bottom: max(calc(64px + var(--safe-bottom)), calc(var(--keyboard-inset, 0px) + 8px));
+  border-radius: var(--dsw-radius-lg);
+  background: var(--dsw-alias-bg-layer-2);
+  box-shadow: var(--dsw-shadow-lv3);
+}
+
+html[data-theme] .has-tts .mark-bar {
+  bottom: max(calc(124px + var(--safe-bottom)), calc(var(--keyboard-inset, 0px) + 8px));
+}
+
+html[data-theme] .mark-mode .reader-main {
+  padding-bottom: calc(172px + var(--safe-bottom));
+}
+
+html[data-theme] .mark-mode.has-tts .reader-main {
+  padding-bottom: calc(232px + var(--safe-bottom));
+}
+
+html[data-theme] .mark-mode .toast {
+  bottom: calc(156px + var(--safe-bottom));
+}
+
+html[data-theme] .mark-mode.has-tts .toast {
+  bottom: calc(216px + var(--safe-bottom));
+}
+
+html[data-theme] .mark-btn {
+  background: var(--ios-fill);
+  color: var(--ink);
+  font-weight: 550;
+}
+
+html[data-theme] .mark-btn--exit {
+  background: transparent;
+  color: var(--accent);
+}
+
+html[data-theme] .mark-btn--primary {
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-weight: 600;
+}
+
+html[data-theme] .mark-btn--primary:active {
+  background: var(--dsh-accent-pressed);
+  opacity: 1;
+}
+
 html[data-theme] .tts-bar {
   bottom: calc(62px + var(--safe-bottom));
   min-height: 48px;
@@ -3591,44 +3646,141 @@ mark.user-hl:focus-visible {
   color: var(--accent);
 }
 
-/* 选中文字后的浮动操作条 */
-.selection-bar {
+/* ---------- 划线模式：顶栏入口 + 底部模式条 ---------- */
+
+.mark-top-btn[aria-pressed="true"] {
+  color: var(--accent-ink);
+  background: var(--accent);
+}
+.mark-top-btn[aria-disabled="true"] {
+  opacity: .36;
+}
+
+.mark-bar {
   position: fixed;
-  z-index: 95;
-  display: inline-flex;
-  align-items: center;
-  gap: 2px;
-  padding: 3px;
+  left: 50%;
+  bottom: max(calc(68px + var(--safe-bottom)), calc(var(--keyboard-inset, 0px) + 8px));
+  transform: translateX(-50%);
+  z-index: 46;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  width: min(calc(100% - 20px), calc(var(--reader-column) + 20px));
+  padding: 9px 10px 10px 14px;
   border: 1px solid var(--line);
-  border-radius: 999px;
+  border-radius: 16px;
   background: var(--surface);
   color: var(--ink);
   box-shadow: var(--shadow);
-  -webkit-backdrop-filter: blur(14px) saturate(1.3);
-  backdrop-filter: blur(14px) saturate(1.3);
+  animation: mark-bar-in .18s ease;
 }
-.selection-bar[hidden] {
+.mark-bar[hidden] {
   display: none;
 }
-.selection-btn {
-  min-height: 34px;
-  padding: 0 12px;
+@keyframes mark-bar-in {
+  from { opacity: 0; transform: translate(-50%, 8px); }
+  to { opacity: 1; transform: translate(-50%, 0); }
+}
+/* 朗读条可见时，模式条叠在朗读条上方；软键盘弹出时抬到键盘上方 */
+.has-tts .mark-bar {
+  bottom: max(calc(130px + var(--safe-bottom)), calc(var(--keyboard-inset, 0px) + 8px));
+}
+.mark-mode .reader-main {
+  padding-bottom: calc(176px + var(--safe-bottom));
+}
+.mark-mode.has-tts .reader-main {
+  padding-bottom: calc(238px + var(--safe-bottom));
+}
+.mark-mode .toast {
+  bottom: calc(160px + var(--safe-bottom));
+}
+.mark-mode.has-tts .toast {
+  bottom: calc(222px + var(--safe-bottom));
+}
+html.sheet-open .mark-bar {
+  display: none;
+}
+
+.mark-bar-info {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding-right: 4px;
+}
+.mark-bar-badge {
+  flex: 0 0 auto;
+  padding: 2px 7px;
   border-radius: 999px;
-  color: var(--ink);
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-family: var(--font-ui);
+  font-size: 11px;
+  font-weight: 650;
+  letter-spacing: .04em;
+  line-height: 1.5;
+}
+.mark-bar-status {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--ink-soft);
   font-family: var(--font-ui);
   font-size: 13px;
-  font-weight: 550;
+  font-weight: 500;
+  line-height: 1.45;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.mark-bar.is-ready .mark-bar-status {
+  color: var(--ink);
+}
+.mark-bar-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.mark-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 40px;
+  padding: 0 14px;
+  border-radius: 999px;
+  background: var(--surface-2);
+  color: var(--ink);
+  font-family: var(--font-ui);
+  font-size: 13.5px;
+  font-weight: 600;
   white-space: nowrap;
   cursor: pointer;
 }
-.selection-btn:active {
+.mark-btn:active {
   background: var(--ios-fill);
 }
-.selection-btn--primary {
+.mark-btn[disabled] {
+  opacity: .38;
+  cursor: default;
+}
+.mark-btn[disabled]:active {
+  background: var(--surface-2);
+}
+.mark-btn--exit {
+  margin-right: auto;
+  padding: 0 10px;
+  background: transparent;
+  color: var(--ink-soft);
+  font-weight: 550;
+}
+.mark-btn--exit:active {
+  background: transparent;
+  opacity: .6;
+}
+.mark-btn--primary {
   background: var(--accent);
   color: var(--accent-ink);
 }
-.selection-btn--primary:active {
+.mark-btn--primary:active {
   background: var(--accent);
   opacity: .82;
 }
@@ -3913,17 +4065,64 @@ html[data-ios-theme] .note-input {
   border-color: var(--ios-separator-soft);
   background: var(--ios-card-bg);
 }
-html[data-ios-theme] .selection-bar {
-  border-color: var(--ios-separator-soft);
-  background: var(--ios-glass);
-}
-html[data-ios-theme] .selection-btn--primary {
+html[data-ios-theme] .mark-top-btn[aria-pressed="true"] {
+  color: #ffffff;
   background: var(--ios-accent);
-  color: #fff;
 }
-html[data-ios-theme] .selection-btn {
+html[data-ios-theme] .mark-bar {
+  bottom: max(calc(60px + var(--safe-bottom)), calc(var(--keyboard-inset, 0px) + 8px));
+  border: .5px solid var(--ios-separator-soft);
+  border-radius: 22px;
+  background: var(--ios-glass);
+  -webkit-backdrop-filter: saturate(180%) blur(20px);
+  backdrop-filter: saturate(180%) blur(20px);
+  box-shadow: var(--dsw-shadow-lv3);
+}
+html[data-ios-theme] .has-tts .mark-bar {
+  bottom: max(calc(120px + var(--safe-bottom)), calc(var(--keyboard-inset, 0px) + 8px));
+}
+html[data-ios-theme] .mark-mode .reader-main {
+  padding-bottom: calc(166px + var(--safe-bottom));
+}
+html[data-ios-theme] .mark-mode.has-tts .reader-main {
+  padding-bottom: calc(226px + var(--safe-bottom));
+}
+html[data-ios-theme] .mark-mode .toast {
+  bottom: calc(150px + var(--safe-bottom));
+}
+html[data-ios-theme] .mark-mode.has-tts .toast {
+  bottom: calc(210px + var(--safe-bottom));
+}
+html[data-ios-theme] .mark-bar-badge {
+  background: var(--ios-fill);
+  color: var(--ios-accent);
+}
+html[data-ios-theme] .mark-bar-status {
+  font-size: 13px;
+}
+html[data-ios-theme] .mark-btn {
+  min-height: 38px;
+  background: var(--ios-fill);
   color: var(--ink);
   font-size: 14px;
+  font-weight: 500;
+}
+html[data-ios-theme] .mark-btn--exit {
+  background: transparent;
+  color: var(--ios-accent);
+  font-weight: 500;
+}
+html[data-ios-theme] .mark-btn--primary {
+  background: var(--ios-accent);
+  color: #ffffff;
+  font-weight: 600;
+}
+html[data-ios-theme] .mark-btn--primary:active {
+  background: var(--ios-accent-pressed);
+  opacity: 1;
+}
+html[data-ios-theme] .mark-btn[disabled] {
+  opacity: .38;
 }
 html[data-ios-theme] .shelf-search-btn {
   width: 36px;

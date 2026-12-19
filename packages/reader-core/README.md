@@ -6,7 +6,7 @@
 
 ```text
 index.html               阅读器入口（style.css → host/dsh-base.css → theme-ios.css → host/dsh-final.css，head 同步加载 host/dsh-embed.js）
-app.js / lib/            阅读器主程序：路由、进度、书签、备份、朗读、跨书关联、host-bridge.js
+app.js / lib/            阅读器主程序：路由、进度、书签、备份、朗读、跨书关联、host-bridge.js、mark-mode.js（划线模式状态）
 style.css                基础布局与组件样式
 theme-ios.css            iOS 外观唯一来源（html[data-ios-theme]，light / white / dark）
 host/                    DSH 嵌入模式：dsh-base.css（布局/隐藏项）、dsh-final.css（派生变量）、dsh-embed.js（宿主主题桥）
@@ -55,9 +55,9 @@ node tools/build-data.mjs --root <内容目录>
 - 关联：`<内容目录>/links/*.jsonl|json`；构建时解析 `exact` 锚点并校验；
 - 输出 `<内容目录>/data/library.json`、`data/relations.json` 与 `data/search-index.json`（全文搜索索引），其中 `file` / `plainFile` 为 `../<内容目录内路径>`。
 
-阅读器还提供：书架页头全文搜索（按需加载 `search-index.json`）、正文选区「划线/写笔记」（顶栏「笔记与划线」列表管理）、备份 v2（`annotations`，兼容 v1 备份）。
+阅读器还提供：书架页头全文搜索（按需加载 `search-index.json`）、显式划线模式（顶栏「划线」进入，底部模式条「划线/写笔记」，顶栏「笔记与划线」列表管理；白话模式不可用）、备份 v2（`annotations`，兼容 v1 备份）。
 
-> 下一步交互与构建调整（改为显式点击「划线」进入划线模式、Vite + Vue 3 + Vant 4 技术栈）见 [`docs/reader-next.md`](../../docs/reader-next.md)；当前行为仍以本文为准。
+> 交互与构建调整记录见 [`docs/reader-next.md`](../../docs/reader-next.md)：显式划线模式已实现，Vite + Vue 3 + Vant 4 技术栈待实施；当前行为仍以本文为准。
 
 ## 宿主模式与协议
 
@@ -77,4 +77,4 @@ node --test test/*.test.mjs
 BOOKS_DIR=<内容目录> node --test test/content.test.mjs
 ```
 
-测试覆盖路由、状态、Markdown、TTS、主题/宿主资源契约、host-bridge 协议、`fixtures/hongloumeng-mini` 示例内容夹具，以及设置 `BOOKS_DIR` 时的完整内容一致性（清单、书稿 H1/段落、白话逐段对应、关联锚点、PWA/Service Worker 预缓存）。
+测试覆盖路由、状态、Markdown、TTS、划线模式状态与样式契约、主题/宿主资源契约、host-bridge 协议、`fixtures/hongloumeng-mini` 示例内容夹具，以及设置 `BOOKS_DIR` 时的完整内容一致性（清单、书稿 H1/段落、白话逐段对应、关联锚点、PWA/Service Worker 预缓存）。
