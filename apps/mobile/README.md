@@ -14,6 +14,7 @@ apps/mobile/
 │   ├── SceneDelegate.swift        UIScene 生命周期代理（iOS 26 SDK 起要求接入 UIScene）
 │   ├── MainViewController.swift   CAPBridgeViewController 子类，注册 NativeTtsPlugin
 │   ├── NativeTtsPlugin.swift      AVSpeechSynthesizer 原生朗读队列
+│   ├── SelectionMenuPlugin.swift  划线模式内屏蔽系统选区菜单（保留选区手柄）
 │   ├── Info.plist                 UIBackgroundModes = audio + UIApplicationSceneManifest
 │   └── Base.lproj/Main.storyboard 根控制器指向 MainViewController
 └── android/app/src/main/java/com/bookszh/reader/
@@ -32,6 +33,16 @@ apps/mobile/
 5. 锁屏/通知栏：iOS 用 `MPNowPlayingInfoCenter` + `MPRemoteCommandCenter`；Android 用前台服务通知 + 平台 `MediaSession`（上一段 / 暂停继续 / 下一段 / 停止）。
 
 网页 / PWA 环境不加载 Capacitor 原生桥时，仍走原来的 Web Speech API（`packages/reader-core/lib/tts.js`），并保留 v19 的「Screen Wake Lock 屏幕常亮」方案。
+
+## 划线模式的系统选区菜单
+
+iPadOS 16+ 的选区菜单（拷贝 / 查询 / 翻译 / 分享）由 WKWebView 的 `UIEditMenuInteraction` 弹出，网页端 `preventDefault(contextmenu)` 无法稳定关闭。App 通过 `SelectionMenu` Capacitor 插件（`SelectionMenuPlugin.swift` + 网页端 `packages/reader-core/lib/selection-menu.js`）在划线模式内：
+
+- 屏蔽普通正文的系统编辑菜单，只保留系统选区与拖动手柄，选区仍交给系统管理；
+- 保持输入框 / 文本域的粘贴、全选菜单不变；
+- 退出划线模式立即恢复原生菜单；普通阅读完全不受影响。
+
+独立 Web / PWA 没有这层原生能力，系统菜单照常出现（划线模式条仍可与系统菜单一起使用）。Android 原生壳暂未接入该插件。
 
 ## 构建前置
 

@@ -47,6 +47,7 @@
 - 单次操作模式：划线保存（或重复区间提示）后退出；写笔记保存后退出；写笔记取消保留模式并回到未选中提示态。
 - 白话模式下顶栏按钮置灰（`aria-disabled="true"`，样式降透明度），点击提示「白话模式不支持划线，请先切换到原文或对照」。
 - 实现补充（真机选区稳定性）：底栏按钮 `pointerdown/mousedown` 阻止默认并设约 450ms 选区同步宽限期，避免 iOS 点击底栏时系统先收起选区导致待保存选区丢失；拖动选区手柄时在 `touchend` 补一次同步。
+- 原生选区菜单：iPadOS 16+ 的系统选区菜单（拷贝 / 查询 / 翻译 / 分享）无法只靠网页 CSS/JS 稳定关闭，因此 iPad App 在 WKWebView 层实现 `SelectionMenu` Capacitor 插件（iOS `apps/mobile/ios/App/App/SelectionMenuPlugin.swift`，JS `lib/selection-menu.js`）：划线模式内屏蔽系统编辑菜单、保留系统选区与拖动手柄，普通阅读与输入框 / 文本域不受影响；独立 Web / PWA 没有这层能力，系统菜单照常出现。Android 原生壳暂未接入，仍显示系统选区菜单。
 - 划线模式内禁用左右横滑翻章与 `ArrowLeft/ArrowRight` 翻章；屏蔽已有划线 / 跨书关联的点击（不弹笔记面板或关联气泡）；桌面端 `Esc` 退出（若笔记面板打开先关面板）。
 - 纯状态逻辑与提示文案抽到 `lib/mark-mode.js`（`markModeAllowed` / `markBarState`），配套 `test/mark-mode.test.mjs`；`sw.js` 预缓存加入该模块。
 

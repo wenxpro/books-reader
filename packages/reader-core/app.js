@@ -13,6 +13,7 @@ import { createSpeechController, buildSpeechSegments, listLocalMandarinVoices, s
 import { nativeTtsAvailable, createNativeSpeechController } from './lib/tts-native.js';
 import { installHostBridge } from './lib/host-bridge.js';
 import { markModeAllowed, markBarState, MARK_PLAIN_TOAST } from './lib/mark-mode.js';
+import { createSelectionMenuController } from './lib/selection-menu.js';
 
 const appEl = document.getElementById('app');
 const sheetRoot = document.getElementById('sheet-root');
@@ -42,9 +43,11 @@ const ttsOptions = {
 };
 // 原生 App（Capacitor）里用后台原生 TTS；网页 / PWA 仍用系统 Web Speech
 const tts = (nativeTtsAvailable() ? createNativeSpeechController(ttsOptions) : null) || createSpeechController(ttsOptions);
+// iPad App：划线模式内屏蔽系统选区菜单（保留选区手柄）；其它环境 no-op
+const selectionMenu = createSelectionMenuController();
 
 const CHAPTER_CACHE = 'books-zh-chapters-v2';
-const READER_BUILD = '2026.12.20a';
+const READER_BUILD = '2026.12.20b';
 const REL_KIND_LABELS = {
   theme: '主题', character: '人物', plot: '情节', commentary: '解读',
   allusion: '典故', textual: '版本', reading: '读法',
@@ -1802,6 +1805,7 @@ function enterMarkMode() {
   pendingSelection = null;
   markBarGuardUntil = 0;
   clearNativeSelection();
+  selectionMenu.setActive(true);
   document.body.classList.add('mark-mode');
   ensureMarkBar();
   syncMarkTopButton();
@@ -1813,6 +1817,7 @@ function exitMarkMode() {
   markMode = false;
   pendingSelection = null;
   markBarGuardUntil = 0;
+  selectionMenu.setActive(false);
   document.body.classList.remove('mark-mode');
   if (markBarEl) markBarEl.hidden = true;
   clearNativeSelection();

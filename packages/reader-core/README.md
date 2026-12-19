@@ -6,7 +6,7 @@
 
 ```text
 index.html               阅读器入口（style.css → host/dsh-base.css → theme-ios.css → host/dsh-final.css，head 同步加载 host/dsh-embed.js）
-app.js / lib/            阅读器主程序：路由、进度、书签、备份、朗读、跨书关联、host-bridge.js、mark-mode.js（划线模式状态）
+app.js / lib/            阅读器主程序：路由、进度、书签、备份、朗读、跨书关联、host-bridge.js、mark-mode.js（划线模式状态）、selection-menu.js（原生选区菜单开关）
 style.css                基础布局与组件样式
 theme-ios.css            iOS 外观唯一来源（html[data-ios-theme]，light / white / dark）
 host/                    DSH 嵌入模式：dsh-base.css（布局/隐藏项）、dsh-final.css（派生变量）、dsh-embed.js（宿主主题桥）

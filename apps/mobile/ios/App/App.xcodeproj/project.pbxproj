@@ -9,6 +9,7 @@
 /* Begin PBXBuildFile section */
 		2FAD9763203C412B000D30F8 /* config.xml in Resources */ = {isa = PBXBuildFile; fileRef = 2FAD9762203C412B000D30F8 /* config.xml */; };
 		4834545D119A0CB60B46471C /* NativeTtsPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2B8FCA2FE13A8E27F5B384CA /* NativeTtsPlugin.swift */; };
+		7C1E4A9B2D5F60718293A4B5 /* SelectionMenuPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7C1E4A9B2D5F60718293A4B6 /* SelectionMenuPlugin.swift */; };
 		A55E0A1C2D3F405162738491 /* SceneDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = A55E0A1C2D3F405162738490 /* SceneDelegate.swift */; };
 		50379B232058CBB4000EE86E /* capacitor.config.json in Resources */ = {isa = PBXBuildFile; fileRef = 50379B222058CBB4000EE86E /* capacitor.config.json */; };
 		504EC3081FED79650016851F /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 504EC3071FED79650016851F /* AppDelegate.swift */; };
@@ -22,6 +23,7 @@
 
 /* Begin PBXFileReference section */
 		2B8FCA2FE13A8E27F5B384CA /* NativeTtsPlugin.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = NativeTtsPlugin.swift; sourceTree = "<group>"; };
+		7C1E4A9B2D5F60718293A4B6 /* SelectionMenuPlugin.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = SelectionMenuPlugin.swift; sourceTree = "<group>"; };
 		2FAD9762203C412B000D30F8 /* config.xml */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = config.xml; sourceTree = "<group>"; };
 		50379B222058CBB4000EE86E /* capacitor.config.json */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.json; path = capacitor.config.json; sourceTree = "<group>"; };
 		504EC3041FED79650016851F /* App.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = App.app; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -89,6 +91,7 @@
 				50B271D01FEDC1A000F3C39B /* public */,
 				5AFC8087F72F8A93D4D7ED1D /* MainViewController.swift */,
 				2B8FCA2FE13A8E27F5B384CA /* NativeTtsPlugin.swift */,
+				7C1E4A9B2D5F60718293A4B6 /* SelectionMenuPlugin.swift */,
 				A55E0A1C2D3F405162738490 /* SceneDelegate.swift */,
 			);
 			path = App;
@@ -220,6 +223,7 @@
 				504EC3081FED79650016851F /* AppDelegate.swift in Sources */,
 				C08B624C7C29F9F9DF0B16C3 /* MainViewController.swift in Sources */,
 				4834545D119A0CB60B46471C /* NativeTtsPlugin.swift in Sources */,
+				7C1E4A9B2D5F60718293A4B5 /* SelectionMenuPlugin.swift in Sources */,
 				A55E0A1C2D3F405162738491 /* SceneDelegate.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
