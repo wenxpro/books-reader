@@ -3902,82 +3902,6 @@ mark.search-hit {
   font-weight: 600;
 }
 
-/* 笔记与划线列表 */
-.annotation-list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-}
-.annotation-item {
-  display: flex;
-  align-items: flex-start;
-  gap: 6px;
-  padding: 10px 0;
-  border-bottom: 1px solid var(--line);
-}
-.annotation-item:last-child {
-  border-bottom: 0;
-}
-.annotation-main {
-  flex: 1 1 auto;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  padding: 2px 2px;
-  color: inherit;
-}
-.annotation-main:active {
-  opacity: .72;
-}
-.annotation-loc {
-  overflow: hidden;
-  color: var(--accent);
-  font-family: var(--font-ui);
-  font-size: 12px;
-  font-weight: 600;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.annotation-quote {
-  display: -webkit-box;
-  overflow: hidden;
-  -webkit-line-clamp: 3;
-  -webkit-box-orient: vertical;
-  padding-left: 8px;
-  border-left: 3px solid var(--user-hl-line);
-  font-family: var(--font-reading);
-  font-size: 15px;
-  line-height: 1.6;
-  color: var(--ink);
-}
-.annotation-note {
-  color: var(--ink-soft);
-  font-family: var(--font-ui);
-  font-size: 13.5px;
-  line-height: 1.6;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-}
-.annotation-actions {
-  flex: 0 0 auto;
-  display: flex;
-  align-items: center;
-  gap: 2px;
-}
-.annotation-btn {
-  min-height: 34px;
-  padding: 0 10px;
-  font-size: 12.5px;
-}
-.annotation-empty {
-  margin: 16px 4px 4px;
-  color: var(--ink-muted);
-  font-size: 13px;
-  line-height: 1.7;
-  text-align: center;
-}
-
 /* 笔记编辑 */
 .note-quote {
   margin: 4px 0 12px;
@@ -4033,7 +3957,6 @@ mark.search-hit {
 }
 
 html[data-ios-theme] .sheet--search,
-html[data-ios-theme] .sheet--annotations,
 html[data-ios-theme] .sheet--note {
   background: var(--ios-grouped-bg);
 }
@@ -4052,21 +3975,8 @@ html[data-ios-theme] .search-status {
 html[data-ios-theme] .search-snippet {
   font-size: 15.5px;
 }
-html[data-ios-theme] .annotation-list {
-  overflow: hidden;
-  border-radius: 12px;
-  background: var(--ios-card-bg);
-}
-html[data-ios-theme] .annotation-item {
-  padding: 11px 12px;
-  border-bottom: .5px solid var(--ios-separator-soft);
-}
-html[data-ios-theme] .annotation-loc,
 html[data-ios-theme] .search-meta {
   color: var(--ios-accent);
-}
-html[data-ios-theme] .annotation-note {
-  font-size: 14px;
 }
 html[data-ios-theme] .note-input {
   border-color: var(--ios-separator-soft);

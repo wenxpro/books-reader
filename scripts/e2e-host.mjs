@@ -282,6 +282,8 @@ try {
   // ---------- 2a. 划线 / 笔记与备份入口 ----------
   const beforeAnnotations = await readerValue(`(d, w) => { const s = JSON.parse(w.localStorage.getItem('books-zh:reader:v1') || '{}'); return Array.isArray(s.annotations) ? s.annotations.length : 0; }`)
   await waitReader('可划线段落', `(d) => { const p = d.querySelector('.chapter-body p[data-p="4"]'); return !!p && p.textContent.includes('中京'); }`)
+  await readerValue(`(d) => { d.querySelector('#mark-top-btn').click(); }`)
+  await waitReader('进入划线模式', `(d) => d.body.classList.contains('mark-mode') && !!d.querySelector('#mark-bar:not([hidden])')`)
   await readerValue(`(d) => {
     const p = d.querySelector('.chapter-body p[data-p="4"]');
     const walker = d.createTreeWalker(p, d.defaultView.NodeFilter.SHOW_TEXT);
@@ -297,8 +299,10 @@ try {
     return false;
   }`)
   await sleep(350)
-  await readerValue(`(d) => { const bar = d.querySelector('.selection-bar'); if (!bar || bar.hidden) throw new Error('selection bar not shown'); bar.querySelector('[data-action="hl-only"]').click(); }`)
+  await readerValue(`(d) => { const bar = d.querySelector('#mark-bar'); if (!bar || bar.hidden) throw new Error('mark bar not shown'); const btn = bar.querySelector('[data-action="hl-only"]'); if (btn.disabled) throw new Error('hl-only disabled'); btn.click(); }`)
   await waitReader('划线渲染', `(d) => { const m = d.querySelector('.chapter-body p[data-p="4"] mark.user-hl'); return !!m && m.textContent === '中京'; }`)
+  await readerValue(`(d) => { d.querySelector('#mark-top-btn').click(); }`)
+  await waitReader('再次进入划线模式', `(d) => d.body.classList.contains('mark-mode') && !!d.querySelector('#mark-bar:not([hidden])')`)
   await readerValue(`(d) => {
     const p = d.querySelector('.chapter-body p[data-p="5"]');
     const walker = d.createTreeWalker(p, d.defaultView.NodeFilter.SHOW_TEXT);
@@ -314,20 +318,19 @@ try {
     return false;
   }`)
   await sleep(350)
-  await readerValue(`(d) => { const bar = d.querySelector('.selection-bar'); if (!bar || bar.hidden) throw new Error('selection bar not shown'); bar.querySelector('[data-action="hl-note"]').click(); }`)
+  await readerValue(`(d) => { const bar = d.querySelector('#mark-bar'); if (!bar || bar.hidden) throw new Error('mark bar not shown'); const btn = bar.querySelector('[data-action="hl-note"]'); if (btn.disabled) throw new Error('hl-note disabled'); btn.click(); }`)
   await waitReader('笔记编辑面板', `(d) => !!d.getElementById('note-text')`)
   await readerValue(`(d) => { const ta = d.getElementById('note-text'); ta.value = 'E2E 笔记'; }`)
   await readerValue(`(d) => { d.querySelector('.note-save-btn').click(); }`)
-  await waitReader('笔记保存并渲染', `(d) => { const m = d.querySelector('.chapter-body p[data-p="5"] mark.user-hl.has-note'); return !!m && m.textContent === '着意于闺中'; }`)
+  await waitReader('笔记保存并渲染', `(d) => { const m = d.querySelector('.chapter-body p[data-p="5"] mark.user-hl.has-note'); return !!m && m.textContent === '着意于闺中' && d.getElementById('sheet-root').hidden; }`)
   const annotationState = await readerValue(`(d, w) => { const s = JSON.parse(w.localStorage.getItem('books-zh:reader:v1') || '{}'); const list = Array.isArray(s.annotations) ? s.annotations : []; return { count: list.length, notes: list.map(a => a.note) }; }`)
   assert.equal(annotationState.count, beforeAnnotations + 2, '应新增 2 条划线/笔记')
   assert.ok(annotationState.notes.includes('E2E 笔记'))
-  await readerValue(`(d) => { d.querySelector('.note-top-btn').click(); }`)
-  const annSheetText = await waitReader('笔记与划线面板', `(d) => { const sheet = d.querySelector('#sheet-root .sheet--annotations'); return sheet ? sheet.innerText : null; }`)
-  assert.match(annSheetText, /笔记与划线/)
-  assert.match(annSheetText, /E2E 笔记/)
-  assert.match(annSheetText, /中京/)
-  ok('划线 / 笔记', `新增 2 条 · 笔记与划线面板可见`)
+  await readerValue(`(d) => { const m = d.querySelector('.chapter-body p[data-p="5"] mark.user-hl.has-note'); if (!m) throw new Error('no note highlight'); m.click(); }`)
+  const noteSheet = await waitReader('已有笔记面板', `(d) => { const q = d.querySelector('#sheet-root .note-quote'); const ta = d.getElementById('note-text'); return q && ta ? { quote: q.innerText, note: ta.value } : null; }`)
+  assert.equal(noteSheet.quote, '着意于闺中')
+  assert.equal(noteSheet.note, 'E2E 笔记')
+  ok('划线 / 笔记', `新增 2 条 · 点高亮可重开笔记面板`)
   await readerValue(`(d) => { d.querySelector('#sheet-root [data-action="close-sheet"]').click(); }`)
   await waitReader('笔记面板关闭', `(d) => d.getElementById('sheet-root').hidden`)
 

@@ -158,19 +158,27 @@ test('selection-menu: 划线模式补齐复制、撤销与重复区间查看', (
   const copyHandler = app.slice(app.indexOf("if (action === 'mark-copy')"), app.indexOf("if (action === 'open-note')"))
   assert.match(copyHandler, /copyTextToClipboard\(/)
   assert.doesNotMatch(copyHandler, /exitMarkMode/)
-  // 划线保存后 toast 可撤销
+  // 划线保存后 toast 可撤销（底栏「划线」与点句子共用 completeHighlightForSelection）
   const hlHandler = app.slice(app.indexOf("if (action === 'hl-only')"), app.indexOf("if (action === 'hl-note')"))
-  assert.match(hlHandler, /已划线 · 点此撤销/)
-  assert.match(hlHandler, /undoNewAnnotation\(a\.id\)/)
+  assert.match(hlHandler, /completeHighlightForSelection\(pendingSelection\)/)
+  const complete = app.slice(app.indexOf('function completeHighlightForSelection('), app.indexOf('function caretPointFromTap('))
+  assert.match(complete, /已划线 · 点此撤销/)
+  assert.match(complete, /undoNewAnnotation\(a\.id\)/)
   // 重复区间 toast 可打开已有笔记
-  assert.match(hlHandler, /这段文字已经划线 · 点此查看/)
-  assert.match(hlHandler, /openNoteSheet\(null, existing\.id, 'reader'\)/)
+  assert.match(complete, /这段文字已经划线 · 点此查看/)
+  assert.match(complete, /openNoteSheet\(null, existing\.id\)/)
   // 写笔记新建时也可撤销；编辑已有笔记不撤销
   const save = app.slice(app.indexOf('function saveNoteFromSheet()'), app.indexOf('function removeAnnotationAndRefresh('))
   assert.match(save, /createdNew = !findAnnotationAtSelection\(editor\.selection\)/)
   assert.match(save, /笔记已保存 · 点此撤销/)
   assert.match(save, /undoNewAnnotation\(saved\.id\)/)
   assert.match(app, /function undoNewAnnotation\(id\)/)
+  // 跨段划线：整组更新笔记 / 整组删除
+  assert.match(save, /groupAnnotationsFor\(existing\)\.forEach/)
+  const noteOpen = app.slice(app.indexOf('function openNoteSheet('), app.indexOf('function saveNoteFromSheet('))
+  assert.match(noteOpen, /group\.map\(function \(a\) \{ return a\.exact; \}\)\.join\('\\n'\)/)
+  const remove = app.slice(app.indexOf('function removeAnnotationAndRefresh('), app.indexOf('function bookmarkParagraphs('))
+  assert.match(remove, /removeAnnotationGroup\(app\.state, id\)/)
 })
 
 test('selection-menu: 设置页可关闭原生屏蔽并显示自检状态', () => {

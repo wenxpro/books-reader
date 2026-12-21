@@ -6,7 +6,8 @@
 //   last: { bookId, editionId, chapter } | null,
 //   offline: { "<bookId>:<editionId>": timestamp },
 //   bookmarks: [{ bookId, editionId, chapter, paragraph, text, createdAt }],
-//   annotations: [{ id, bookId, editionId, chapter, paragraph, start, end, exact, note, createdAt, updatedAt }]
+//   annotations: [{ id, bookId, editionId, chapter, paragraph, start, end, exact, note, createdAt, updatedAt, groupId? }]
+//     groupId 可选：跨段划线按段落拆成多条时用于关联整组（旧记录没有该字段）
 // }
 
 export const STORAGE_KEY = 'books-zh:reader:v1';
@@ -112,7 +113,11 @@ function normalizeAnnotation(raw) {
   if (!Number.isInteger(start) || !Number.isInteger(end) || start < 0 || end <= start) return null;
   if (!exact.trim()) return null;
   const note = typeof raw.note === 'string' ? raw.note.trim().slice(0, 4000) : '';
-  return { id, bookId, editionId, chapter, paragraph, start, end, exact, note, createdAt, updatedAt };
+  // 跨段划线按段落拆成多条记录，用同一个可选 groupId 关联；旧记录没有该字段，保持原样。
+  const groupId = typeof raw.groupId === 'string' ? raw.groupId.trim().slice(0, 80) : '';
+  const out = { id, bookId, editionId, chapter, paragraph, start, end, exact, note, createdAt, updatedAt };
+  if (groupId) out.groupId = groupId;
+  return out;
 }
 
 export function normalizeState(raw) {
@@ -324,6 +329,7 @@ export function addAnnotation(state, data) {
     end: src.end,
     exact: src.exact,
     note: src.note,
+    groupId: src.groupId,
     createdAt: now,
     updatedAt: now,
   });
@@ -347,6 +353,31 @@ export function removeAnnotation(state, id) {
   const before = state.annotations.length;
   state.annotations = state.annotations.filter((a) => a.id !== id);
   return state.annotations.length !== before;
+}
+
+// 同一条跨段划线拆出的多条记录（按段落顺序）；单段 / 旧记录返回自身。
+export function annotationsInGroup(state, annotation) {
+  if (!annotation) return [];
+  if (!annotation.groupId) return [annotation];
+  const list = Array.isArray(state && state.annotations) ? state.annotations : [];
+  return list
+    .filter((a) => a && a.groupId === annotation.groupId && a.bookId === annotation.bookId && a.editionId === annotation.editionId && a.chapter === annotation.chapter)
+    .slice()
+    .sort((a, b) => (a.paragraph - b.paragraph) || (a.start - b.start) || (a.createdAt - b.createdAt));
+}
+
+// 删除一条划线；属于跨段分组的整组删除，返回删除的记录条数。
+export function removeAnnotationGroup(state, id) {
+  if (!Array.isArray(state.annotations)) return 0;
+  const a = findAnnotation(state, id);
+  if (!a) return 0;
+  const before = state.annotations.length;
+  if (!a.groupId) {
+    state.annotations = state.annotations.filter((x) => x.id !== a.id);
+  } else {
+    state.annotations = state.annotations.filter((x) => !(x.groupId === a.groupId && x.bookId === a.bookId && x.editionId === a.editionId && x.chapter === a.chapter));
+  }
+  return before - state.annotations.length;
 }
 
 // ---------- 备份与恢复（导出 / 导入进度、书签、笔记与划线；兼容 v1 备份） ----------

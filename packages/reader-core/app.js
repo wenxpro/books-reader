@@ -4,7 +4,8 @@ import {
   loadState, saveState, getProgress, readCount, isRead, markRead, markUnread,
   recordPosition, getPosition, getLastLocation, progressKey,
   bookmarkKey, listBookmarks, addBookmark, removeBookmark, buildBackup, applyBackup,
-  listAnnotations, findAnnotation, addAnnotation, setAnnotationNote, removeAnnotation,
+  listAnnotations, findAnnotation, addAnnotation, setAnnotationNote,
+  removeAnnotationGroup, annotationsInGroup,
   DEFAULT_SETTINGS, FONT_SIZE_MIN, FONT_SIZE_MAX, LINE_HEIGHTS, TTS_RATES, TEXT_MODES,
 } from './lib/state.js';
 import { parseChapterMarkdown } from './lib/markdown.js';
@@ -12,7 +13,7 @@ import { searchContent, highlightSegments, parseSearchTerms } from './lib/search
 import { createSpeechController, buildSpeechSegments, listLocalMandarinVoices, stripSpeechAnnotations } from './lib/tts.js';
 import { nativeTtsAvailable, createNativeSpeechController } from './lib/tts-native.js';
 import { installHostBridge } from './lib/host-bridge.js';
-import { markModeAllowed, markBarState, MARK_PLAIN_TOAST } from './lib/mark-mode.js';
+import { markModeAllowed, markBarState, sentenceRangeAt, MARK_PLAIN_TOAST } from './lib/mark-mode.js';
 import { createSelectionMenuController } from './lib/selection-menu.js';
 
 const appEl = document.getElementById('app');
@@ -47,7 +48,7 @@ const tts = (nativeTtsAvailable() ? createNativeSpeechController(ttsOptions) : n
 const selectionMenu = createSelectionMenuController();
 
 const CHAPTER_CACHE = 'books-zh-chapters-v2';
-const READER_BUILD = '2026.12.20c';
+const READER_BUILD = '2026.12.20d';
 const REL_KIND_LABELS = {
   theme: '主题', character: '人物', plot: '情节', commentary: '解读',
   allusion: '典故', textual: '版本', reading: '读法',
@@ -715,7 +716,6 @@ function readerView(book, edition, chapter, paragraphs, plainParagraphs, relEndp
       '<button type="button" class="icon-btn tts-top-btn" id="tts-top-btn" data-action="tts-toggle" aria-label="开始朗读" aria-pressed="false" title="朗读本' + esc(unit) + '">' + icon('headphones') + '</button>' +
       '<button type="button" class="icon-btn bookmark-btn" data-action="bookmarks" aria-label="书签" title="书签" aria-haspopup="dialog">' + icon('bookmark') + '</button>' +
       '<button type="button" class="icon-btn mark-top-btn" id="mark-top-btn" data-action="mark-mode" aria-label="划线" title="' + (canMark ? '划线' : '白话模式不支持划线') + '" aria-pressed="false"' + (canMark ? '' : ' aria-disabled="true"') + '>' + icon('mark') + '</button>' +
-      '<button type="button" class="icon-btn note-top-btn" data-action="annotations" aria-label="笔记与划线" title="笔记与划线" aria-haspopup="dialog">' + icon('note') + '</button>' +
       '<button type="button" class="icon-btn text-btn" data-action="settings" aria-label="阅读设置" aria-haspopup="dialog">Aa</button>' +
     '</header>' +
     '<main id="main" class="reader-main shell" tabindex="-1">' +
@@ -1939,6 +1939,22 @@ function annotationRootFor(node) {
   return null;
 }
 
+function selectionSegments(sel) {
+  if (!sel) return [];
+  const valid = function (s) {
+    return !!(s && Number.isInteger(s.paragraph) && s.paragraph >= 0 && Number.isInteger(s.start) && Number.isInteger(s.end)
+      && s.start >= 0 && s.end > s.start && typeof s.exact === 'string');
+  };
+  if (Array.isArray(sel.segments) && sel.segments.length) {
+    return sel.segments.filter(valid).map(function (s) {
+      return { paragraph: s.paragraph, start: s.start, end: s.end, exact: s.exact };
+    });
+  }
+  return valid(sel) ? [{ paragraph: sel.paragraph, start: sel.start, end: sel.end, exact: sel.exact }] : [];
+}
+
+// 选区快照：同段内为 1 段；跨段拖动时按段落拆成多段（同段多选仍保持原结构）。
+// 返回 { paragraph, start, end, exact, segments: [{ paragraph, start, end, exact }] } 或 null。
 function selectionContext() {
   if (!readerCtx || readerTextMode() === 'plain') return null;
   const sel = window.getSelection ? window.getSelection() : null;
@@ -1949,15 +1965,39 @@ function selectionContext() {
   if (!body.contains(range.commonAncestorContainer)) return null;
   const startInfo = annotationRootFor(range.startContainer);
   const endInfo = annotationRootFor(range.endContainer);
-  if (!startInfo || !endInfo || startInfo.root !== endInfo.root || startInfo.paragraph !== endInfo.paragraph) return null;
-  const raw = (readerCtx.paragraphs || [])[startInfo.paragraph];
-  if (typeof raw !== 'string') return null;
-  const start = rawOffsetForPoint(startInfo.root, range.startContainer, range.startOffset);
-  const end = rawOffsetForPoint(startInfo.root, range.endContainer, range.endOffset);
-  if (!Number.isInteger(start) || !Number.isInteger(end) || start < 0 || end <= start) return null;
-  const exact = raw.slice(start, end);
-  if (!exact.trim()) return null;
-  return { paragraph: startInfo.paragraph, start: start, end: end, exact: exact };
+  if (!startInfo || !endInfo) return null;
+  if (!body.contains(startInfo.root) || !body.contains(endInfo.root)) return null;
+  if (startInfo.paragraph > endInfo.paragraph) return null;
+  const rawStart = rawOffsetForPoint(startInfo.root, range.startContainer, range.startOffset);
+  const rawEnd = rawOffsetForPoint(endInfo.root, range.endContainer, range.endOffset);
+  if (!Number.isInteger(rawStart) || !Number.isInteger(rawEnd) || rawStart < 0 || rawEnd < 0) return null;
+  const paragraphs = readerCtx.paragraphs || [];
+  const segments = [];
+  for (let p = startInfo.paragraph; p <= endInfo.paragraph; p++) {
+    const raw = paragraphs[p];
+    if (typeof raw !== 'string') return null;
+    const from = p === startInfo.paragraph ? rawStart : 0;
+    const to = p === endInfo.paragraph ? rawEnd : raw.length;
+    let s = Math.max(0, Math.min(raw.length, from));
+    let e = Math.max(0, Math.min(raw.length, to));
+    // 去掉段首 / 段尾空白（含换行），避免高亮里带出额外的 <br>
+    while (s < e && /\s/.test(raw[s])) s++;
+    while (e > s && /\s/.test(raw[e - 1])) e--;
+    if (e <= s) continue;
+    const exact = raw.slice(s, e);
+    if (!exact.trim()) continue;
+    segments.push({ paragraph: p, start: s, end: e, exact: exact });
+  }
+  if (!segments.length) return null;
+  const first = segments[0];
+  const last = segments[segments.length - 1];
+  return {
+    paragraph: first.paragraph,
+    start: first.start,
+    end: last.end,
+    exact: segments.map(function (s) { return s.exact; }).join('\n'),
+    segments: segments,
+  };
 }
 
 let markSyncTimer = 0;
@@ -1979,48 +2019,195 @@ function onSelectionChange() {
   scheduleMarkSync(70);
 }
 
-function findAnnotationAtSelection(sel) {
-  if (!readerCtx || !sel) return null;
+function findAnnotationForSegment(seg) {
+  if (!readerCtx || !seg) return null;
   return listAnnotations(app.state, readerCtx.bookId, readerCtx.editionId).find(function (a) {
-    return a.chapter === readerCtx.n && a.paragraph === sel.paragraph && a.start === sel.start && a.end === sel.end;
+    return a.chapter === readerCtx.n && a.paragraph === seg.paragraph && a.start === seg.start && a.end === seg.end;
   }) || null;
 }
 
-// 新划线保存后的「撤销」：只删掉刚创建的那一条，不关任何面板、不改当前模式。
+// 当前选区若与已有划线完全一致（单段单条，或跨段整组）则返回代表记录。
+function findAnnotationAtSelection(sel) {
+  if (!readerCtx) return null;
+  const segs = selectionSegments(sel);
+  if (!segs.length) return null;
+  const matches = segs.map(findAnnotationForSegment);
+  if (matches.some(function (a) { return !a; })) return null;
+  if (segs.length === 1) return matches[0];
+  const gid = matches[0].groupId || '';
+  if (!gid) return null;
+  return matches.every(function (a) { return a.groupId === gid; }) ? matches[0] : null;
+}
+
+function groupAnnotationsFor(a) {
+  if (!a) return [];
+  const list = annotationsInGroup(app.state, a);
+  return list && list.length ? list : [a];
+}
+
+function newAnnotationGroupId() {
+  return 'g' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+}
+
+// 新划线保存后的「撤销」：单段删这一条，跨段删整组；不关任何面板、不改当前模式。
 function undoNewAnnotation(id) {
   const a = findAnnotation(app.state, id);
   if (!a) return;
   const sameChapter = !!(readerCtx && readerCtx.bookId === a.bookId && readerCtx.editionId === a.editionId && readerCtx.n === a.chapter);
   const anchor = sameChapter ? scrollAnchor() : null;
-  if (!removeAnnotation(app.state, id)) return;
+  if (!removeAnnotationGroup(app.state, id)) return;
   saveState(app.state);
   if (sameChapter) rerenderChapterBody(anchor);
   showToast('已撤销划线');
 }
 
+// 保存划线（单段或跨段）：单段一条记录；跨段按段落拆成多条，用 groupId 关联。
 function addHighlightFromSelection(sel, note) {
   if (!readerCtx || !sel) return null;
+  const segs = selectionSegments(sel);
+  if (!segs.length) return null;
   const anchor = scrollAnchor();
-  const existing = findAnnotationAtSelection(sel);
-  let a = null;
-  if (existing) {
-    a = setAnnotationNote(app.state, existing.id, note || existing.note || '');
+  const noteValue = note || '';
+  let saved = null;
+  if (segs.length === 1) {
+    const seg = segs[0];
+    const existing = findAnnotationForSegment(seg);
+    if (existing) {
+      saved = setAnnotationNote(app.state, existing.id, noteValue || existing.note || '');
+    } else {
+      saved = addAnnotation(app.state, {
+        bookId: readerCtx.bookId,
+        editionId: readerCtx.editionId,
+        chapter: readerCtx.n,
+        paragraph: seg.paragraph,
+        start: seg.start,
+        end: seg.end,
+        exact: seg.exact,
+        note: noteValue,
+      });
+    }
   } else {
-    a = addAnnotation(app.state, {
-      bookId: readerCtx.bookId,
-      editionId: readerCtx.editionId,
-      chapter: readerCtx.n,
-      paragraph: sel.paragraph,
-      start: sel.start,
-      end: sel.end,
-      exact: sel.exact,
-      note: note || '',
-    });
+    const duplicate = findAnnotationAtSelection(sel);
+    if (duplicate) {
+      groupAnnotationsFor(duplicate).forEach(function (a) {
+        const updated = setAnnotationNote(app.state, a.id, noteValue || a.note || '');
+        if (updated) saved = updated;
+      });
+    } else {
+      const groupId = newAnnotationGroupId();
+      // 新笔记留空时，若选区里已有带笔记的旧记录，沿用那条笔记，保证整组一致
+      let groupNote = noteValue;
+      if (!groupNote) {
+        for (let i = 0; i < segs.length; i++) {
+          const hit = findAnnotationForSegment(segs[i]);
+          if (hit && hit.note) { groupNote = hit.note; break; }
+        }
+      }
+      segs.forEach(function (seg) {
+        let a = findAnnotationForSegment(seg);
+        if (a) {
+          a.groupId = groupId;
+          if (groupNote) a.note = groupNote;
+          a.updatedAt = Date.now();
+        } else {
+          a = addAnnotation(app.state, {
+            bookId: readerCtx.bookId,
+            editionId: readerCtx.editionId,
+            chapter: readerCtx.n,
+            paragraph: seg.paragraph,
+            start: seg.start,
+            end: seg.end,
+            exact: seg.exact,
+            note: groupNote,
+            groupId: groupId,
+          });
+        }
+        if (a && !saved) saved = a;
+      });
+    }
   }
-  if (!a) return null;
+  if (!saved) return null;
   saveState(app.state);
   rerenderChapterBody(anchor);
-  return a;
+  return saved;
+}
+
+// 划线模式内保存一个选区（底栏「划线」与点句子共用）：重复区间提示可查看，新划线 toast 可撤销。
+function completeHighlightForSelection(sel) {
+  if (!markMode || !readerCtx || !sel) return;
+  const existing = findAnnotationAtSelection(sel);
+  if (existing) {
+    exitMarkMode();
+    showToast('这段文字已经划线 · 点此查看', function () {
+      openNoteSheet(null, existing.id);
+    }, 5000);
+    return;
+  }
+  const a = addHighlightFromSelection(sel, '');
+  exitMarkMode();
+  if (a) showToast('已划线 · 点此撤销', function () { undoNewAnnotation(a.id); }, 5000);
+}
+
+function caretPointFromTap(e) {
+  const x = Number(e && e.clientX);
+  const y = Number(e && e.clientY);
+  if (!Number.isFinite(x) || !Number.isFinite(y)) return null;
+  try {
+    if (typeof document.caretRangeFromPoint === 'function') {
+      const range = document.caretRangeFromPoint(x, y);
+      if (range && range.startContainer) return { node: range.startContainer, offset: range.startOffset };
+    }
+    if (typeof document.caretPositionFromPoint === 'function') {
+      const pos = document.caretPositionFromPoint(x, y);
+      if (pos && pos.offsetNode) return { node: pos.offsetNode, offset: pos.offset };
+    }
+  } catch (err) {
+    return null;
+  }
+  return null;
+}
+
+// 点击位置 → 所在段落原文的句子区间
+function tapSentenceSegmentAtPoint(e, expectedParagraph) {
+  if (!readerCtx) return null;
+  const point = caretPointFromTap(e);
+  if (!point) return null;
+  const info = annotationRootFor(point.node);
+  if (!info) return null;
+  if (Number.isInteger(expectedParagraph) && info.paragraph !== expectedParagraph) return null;
+  const body = document.querySelector('.chapter-body');
+  if (!body || !body.contains(info.root)) return null;
+  const raw = (readerCtx.paragraphs || [])[info.paragraph];
+  if (typeof raw !== 'string' || !raw.length) return null;
+  const offset = rawOffsetForPoint(info.root, point.node, point.offset);
+  if (!Number.isInteger(offset)) return null;
+  const range = sentenceRangeAt(raw, offset);
+  if (!range) return null;
+  const exact = raw.slice(range.start, range.end);
+  if (!exact.trim()) return null;
+  return { paragraph: info.paragraph, start: range.start, end: range.end, exact: exact };
+}
+
+// 划线模式内点正文：点已有高亮 → 打开该条笔记；点普通句子 → 直接划线并退出。
+function handleMarkBodyTap(e) {
+  if (!markMode || !readerCtx) return false;
+  const targetEl = e.target && e.target.nodeType === 1 ? e.target : (e.target && e.target.parentElement);
+  if (!targetEl || !targetEl.closest || !targetEl.closest('.chapter-body')) return false;
+  if (Date.now() < markBarGuardUntil) return false;
+  // 必须点在可划线的原文段落（或其中的文字 / 标记）上；空白间隙、对照页白话列不响应
+  const tapInfo = annotationRootFor(targetEl);
+  if (!tapInfo) return false;
+  const hl = targetEl.closest('mark.user-hl[data-hl]');
+  if (hl) {
+    const id = hl.getAttribute('data-hl') || '';
+    exitMarkMode();
+    if (id) openNoteSheet(null, id);
+    return true;
+  }
+  const seg = tapSentenceSegmentAtPoint(e, tapInfo.paragraph);
+  if (!seg) return false;
+  completeHighlightForSelection(seg);
+  return true;
 }
 
 function noteSheetHtml(quote, note, locationLabel, isExisting) {
@@ -2044,7 +2231,7 @@ function noteSheetHtml(quote, note, locationLabel, isExisting) {
     '</section>';
 }
 
-function openNoteSheet(selection, annotationId, returnTo) {
+function openNoteSheet(selection, annotationId) {
   let quote = '';
   let note = '';
   let locationLabel = '';
@@ -2052,8 +2239,9 @@ function openNoteSheet(selection, annotationId, returnTo) {
   if (annotationId) {
     existing = findAnnotation(app.state, annotationId);
     if (!existing) { showToast('没有找到这条划线'); return; }
-    quote = existing.exact;
-    note = existing.note || '';
+    const group = groupAnnotationsFor(existing);
+    quote = group.map(function (a) { return a.exact; }).join('\n');
+    note = existing.note || (group.find(function (a) { return a.note; }) || {}).note || '';
     const b = findBook(existing.bookId);
     const e = b ? findEdition(b, existing.editionId) : null;
     const c = e ? e.chapters.find(function (x) { return x.n === existing.chapter; }) : null;
@@ -2068,7 +2256,7 @@ function openNoteSheet(selection, annotationId, returnTo) {
   } else {
     return;
   }
-  noteEditorState = { selection: selection || null, annotationId: annotationId || null, returnTo: returnTo || 'reader' };
+  noteEditorState = { selection: selection || null, annotationId: annotationId || null };
   pendingSelection = null;
   clearNativeSelection();
   showSheet('note', noteSheetHtml(quote, note, locationLabel, !!existing));
@@ -2090,7 +2278,12 @@ function saveNoteFromSheet() {
   if (editor.annotationId) {
     const existing = findAnnotation(app.state, editor.annotationId);
     if (!existing) { showToast('没有找到这条划线'); closeSheet(); return; }
-    saved = setAnnotationNote(app.state, editor.annotationId, note);
+    // 跨段划线：笔记同步到整组记录
+    groupAnnotationsFor(existing).forEach(function (a) {
+      const updated = setAnnotationNote(app.state, a.id, note);
+      if (a.id === existing.id && updated) saved = updated;
+    });
+    if (!saved) saved = existing;
     saveState(app.state);
     const anchor = scrollAnchor();
     if (readerCtx && readerCtx.bookId === existing.bookId && readerCtx.editionId === existing.editionId && readerCtx.n === existing.chapter) {
@@ -2104,72 +2297,27 @@ function saveNoteFromSheet() {
   noteEditorState = null;
   // 划线模式内写完笔记：保存后退出模式，回到普通阅读
   if (markMode) exitMarkMode();
-  if (editor.returnTo === 'annotations') {
-    openAnnotationsSheet();
-  } else {
-    closeSheet();
-  }
+  closeSheet();
   if (createdNew) {
     showToast(saved.note ? '笔记已保存 · 点此撤销' : '已划线 · 点此撤销', function () { undoNewAnnotation(saved.id); }, 5000);
   } else {
-    showToast(saved.note ? '笔记已保存' : (editor.annotationId ? '已清除笔记（保留划线）' : '已划线 · 可在「笔记与划线」中查看'));
+    showToast(saved.note ? '笔记已保存' : (editor.annotationId ? '已清除笔记（保留划线）' : '已划线'));
   }
 }
 
-function removeAnnotationAndRefresh(id, target) {
+function removeAnnotationAndRefresh(id) {
   const a = findAnnotation(app.state, id);
-  if (!a) {
-    if (target === 'notes') openAnnotationsSheet(); else closeSheet();
-    return;
-  }
+  if (!a) { closeSheet(); return; }
   const sameChapter = !!(readerCtx && readerCtx.bookId === a.bookId && readerCtx.editionId === a.editionId && readerCtx.n === a.chapter);
   const anchor = sameChapter ? scrollAnchor() : null;
-  if (removeAnnotation(app.state, id)) {
+  if (removeAnnotationGroup(app.state, id)) {
     saveState(app.state);
     if (sameChapter) rerenderChapterBody(anchor);
     showToast('已删除划线');
   }
   noteEditorState = null;
   if (markMode) exitMarkMode();
-  if (target === 'notes') openAnnotationsSheet(); else closeSheet();
-}
-
-function openAnnotationsSheet() {
-  if (!readerCtx) return;
-  const book = findBook(readerCtx.bookId);
-  const edition = book ? findEdition(book, readerCtx.editionId) : null;
-  if (!book || !edition) return;
-  const list = listAnnotations(app.state, book.id, edition.id);
-  const rows = list.map(function (a) {
-    const ch = edition.chapters.find(function (c) { return c.n === a.chapter; });
-    const loc = ch ? ch.label + '　' + ch.name : '第 ' + a.chapter + ' ' + bookUnit(book);
-    return '<li class="annotation-item">' +
-      '<a class="annotation-main" href="' + readHash(book.id, edition.id, a.chapter, a.paragraph) + '">' +
-        '<span class="annotation-loc">' + esc(loc) + ' · 第 ' + (a.paragraph + 1) + ' 段</span>' +
-        '<span class="annotation-quote">' + esc(a.exact) + '</span>' +
-        (a.note ? '<span class="annotation-note">' + esc(a.note) + '</span>' : '') +
-      '</a>' +
-      '<div class="annotation-actions">' +
-        '<button type="button" class="ghost-btn annotation-btn" data-action="edit-note" data-id="' + esc(a.id) + '">' + (a.note ? '编辑笔记' : '写笔记') + '</button>' +
-        '<button type="button" class="bookmark-del" data-action="remove-annotation" data-id="' + esc(a.id) + '" aria-label="删除这条划线">' + icon('close') + '</button>' +
-      '</div>' +
-    '</li>';
-  }).join('');
-  showSheet('annotations',
-    '<div class="sheet-backdrop" data-action="close-sheet"></div>' +
-    '<section class="sheet sheet--annotations" role="dialog" aria-modal="true" aria-labelledby="sheet-title">' +
-      '<div class="sheet-grab" aria-hidden="true"></div>' +
-      '<div class="sheet-head">' +
-        '<h2 id="sheet-title">笔记与划线</h2>' +
-        '<button type="button" class="icon-btn" data-action="close-sheet" aria-label="关闭笔记与划线">' + icon('close') + '</button>' +
-      '</div>' +
-      '<p class="sheet-sub">' + esc(book.title) + ' · ' + esc(edition.name) + '</p>' +
-      '<div class="sheet-body">' +
-        (list.length
-          ? '<ol class="annotation-list">' + rows + '</ol>'
-          : '<p class="annotation-empty">还没有笔记或划线。在正文顶栏点「划线」进入划线模式，选中文字后再点「划线」或「写笔记」。</p>') +
-      '</div>' +
-    '</section>');
+  closeSheet();
 }
 
 // ---------- 书签 / 备份与恢复 ----------
@@ -2636,6 +2784,11 @@ function onKeydown(e) {
 }
 
 function onClick(e) {
+  // 划线模式内点正文：点已有高亮打开笔记，点句子直接划线；优先于其它正文点击动作。
+  if (markMode && handleMarkBodyTap(e)) {
+    e.preventDefault();
+    return;
+  }
   const actionEl = e.target.closest ? e.target.closest('[data-action]') : null;
   if (rateMenuOpen) {
     const menuAction = actionEl && actionEl.getAttribute('data-action');
@@ -2645,7 +2798,6 @@ function onClick(e) {
     const action = actionEl.getAttribute('data-action');
     if (action === 'close-sheet') { e.preventDefault(); closeSheet(); return; }
     if (action === 'search') { e.preventDefault(); openSearchSheet(); return; }
-    if (action === 'annotations') { e.preventDefault(); openAnnotationsSheet(); return; }
     if (action === 'mark-mode') {
       e.preventDefault();
       if (!readerCtx) return;
@@ -2674,48 +2826,25 @@ function onClick(e) {
       if (markMode) return; // 划线模式内只响应选区，避免选字时误触已有划线
       e.preventDefault();
       const id = actionEl.getAttribute('data-hl') || '';
-      if (id) openNoteSheet(null, id, 'reader');
+      if (id) openNoteSheet(null, id);
       return;
     }
     if (action === 'hl-only') {
       e.preventDefault();
       if (!markMode || !readerCtx || !pendingSelection) return;
-      const sel = pendingSelection;
-      const existing = findAnnotationAtSelection(sel);
-      if (existing) {
-        exitMarkMode();
-        showToast('这段文字已经划线 · 点此查看', function () {
-          openNoteSheet(null, existing.id, 'reader');
-        }, 5000);
-        return;
-      }
-      const a = addHighlightFromSelection(sel, '');
-      exitMarkMode();
-      if (a) {
-        showToast('已划线 · 点此撤销', function () { undoNewAnnotation(a.id); }, 5000);
-      }
+      completeHighlightForSelection(pendingSelection);
       return;
     }
     if (action === 'hl-note') {
       e.preventDefault();
       if (!markMode || !pendingSelection) return;
-      openNoteSheet(pendingSelection, null, 'reader');
-      return;
-    }
-    if (action === 'edit-note') {
-      e.preventDefault();
-      openNoteSheet(null, actionEl.getAttribute('data-id') || '', 'annotations');
+      openNoteSheet(pendingSelection, null);
       return;
     }
     if (action === 'save-note') { e.preventDefault(); saveNoteFromSheet(); return; }
     if (action === 'delete-note') {
       e.preventDefault();
-      if (noteEditorState && noteEditorState.annotationId) removeAnnotationAndRefresh(noteEditorState.annotationId, noteEditorState.returnTo === 'annotations' ? 'notes' : 'close');
-      return;
-    }
-    if (action === 'remove-annotation') {
-      e.preventDefault();
-      removeAnnotationAndRefresh(actionEl.getAttribute('data-id') || '', 'notes');
+      if (noteEditorState && noteEditorState.annotationId) removeAnnotationAndRefresh(noteEditorState.annotationId);
       return;
     }
     if (action === 'settings') { e.preventDefault(); openSettingsSheet(); return; }

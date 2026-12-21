@@ -8,6 +8,7 @@ import {
   bookmarkKey, listBookmarks, addBookmark, removeBookmark,
   buildBackup, parseBackup, applyBackup, BACKUP_FORMAT, BACKUP_VERSION,
   listAnnotations, findAnnotation, addAnnotation, setAnnotationNote, removeAnnotation,
+  annotationsInGroup, removeAnnotationGroup,
   DEFAULT_SETTINGS, FONT_SIZE_MIN, FONT_SIZE_MAX, TTS_RATES, TEXT_MODES,
 } from '../lib/state.js'
 
@@ -205,4 +206,31 @@ test('state: 笔记/划线新增、去重校验、改笔记、删除与备份 v2
   const stats2 = applyBackup(other, older)
   assert.equal(stats2.addedAnnotations, 0)
   assert.equal(findAnnotation(other, 'a1').note, '更新笔记')
+})
+
+test('state: 跨段划线按段落拆条并用 groupId 关联，整组删除与备份保留', () => {
+  const s = emptyState()
+  const a = addAnnotation(s, { id: 'g1', bookId: 'b', editionId: 'e', chapter: 1, paragraph: 0, start: 2, end: 6, exact: '跨段一', groupId: 'grp1', createdAt: 1 })
+  const b = addAnnotation(s, { id: 'g2', bookId: 'b', editionId: 'e', chapter: 1, paragraph: 1, start: 0, end: 5, exact: '中间段', groupId: 'grp1', createdAt: 2 })
+  const c = addAnnotation(s, { id: 'g3', bookId: 'b', editionId: 'e', chapter: 1, paragraph: 2, start: 0, end: 6, exact: '跨段二', groupId: 'grp1', createdAt: 3 })
+  const other = addAnnotation(s, { id: 's1', bookId: 'b', editionId: 'e', chapter: 1, paragraph: 1, start: 10, end: 12, exact: '单段' })
+  assert.equal(a.groupId, 'grp1')
+  assert.equal('groupId' in other, false, '单段记录不写 groupId 字段')
+  assert.deepEqual(annotationsInGroup(s, b).map((x) => x.id), ['g1', 'g2', 'g3'])
+  assert.deepEqual(annotationsInGroup(s, other).map((x) => x.id), ['s1'])
+
+  // 归一化与备份保留 groupId，旧记录不受影响
+  const backup = buildBackup(s, 100)
+  assert.deepEqual(backup.annotations.map((x) => x.groupId), ['grp1', 'grp1', 'grp1', undefined])
+  const loaded = normalizeState(JSON.parse(JSON.stringify(s)))
+  assert.equal(findAnnotation(loaded, 'g2').groupId, 'grp1')
+  assert.equal('groupId' in findAnnotation(loaded, 's1'), false)
+  const parsed = parseBackup(JSON.stringify(backup))
+  assert.deepEqual(parsed.annotations.filter((x) => x.groupId === 'grp1').map((x) => x.id), ['g1', 'g2', 'g3'])
+
+  // 删任意一段 → 整组删除；单段记录只删自己
+  assert.equal(removeAnnotationGroup(s, 'g2'), 3)
+  assert.deepEqual(s.annotations.map((x) => x.id), ['s1'])
+  assert.equal(removeAnnotationGroup(s, 's1'), 1)
+  assert.equal(removeAnnotationGroup(s, 'missing'), 0)
 })
