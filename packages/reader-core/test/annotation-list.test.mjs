@@ -89,3 +89,14 @@ test('annotation-list: 设置页入口 / 颜色筛选 / 跳转卡片接入', () 
   assert.match(css, /\.ann-dot\s*\{/)
   assert.match(read('sw.js'), /'\.\/lib\/annotation-list\.js'/)
 })
+
+test('annotation-list: 按书架 / 版本顺序排序（全书列表）', () => {
+  const list = [
+    ann({ id: 'b2', bookId: 'b', editionId: 'e1', chapter: 1, paragraph: 0, start: 0, exact: '乙书' }),
+    ann({ id: 'a2', bookId: 'a', editionId: 'e2', chapter: 2, paragraph: 0, start: 0, exact: '甲书后版' }),
+    ann({ id: 'a1', bookId: 'a', editionId: 'e1', chapter: 5, paragraph: 0, start: 0, exact: '甲书前版' }),
+  ]
+  const order = { 'a\u0000e1': 0, 'a\u0000e2': 1, 'b\u0000e1': 2 }
+  const groups = groupAnnotationsForList(list, { order })
+  assert.deepEqual(groups.map((g) => g.exact), ['甲书前版', '甲书后版', '乙书'])
+})

@@ -15,7 +15,8 @@ import { nativeTtsAvailable, createNativeSpeechController } from './lib/tts-nati
 import { installHostBridge } from './lib/host-bridge.js';
 import {
   highlightAllowed, selectionBarState, HIGHLIGHT_PLAIN_TOAST,
-  HIGHLIGHT_COLOR_LABELS, HIGHLIGHT_LAST_COLOR_KEY,
+  HIGHLIGHT_COLOR_LABELS, HIGHLIGHT_LAST_COLOR_KEY, HIGHLIGHT_COLOR_NAME_MAX,
+  readHighlightColorNames, writeHighlightColorNames, highlightColorLabel,
 } from './lib/selection-bar.js';
 import { createSelectionMenuController } from './lib/selection-menu.js';
 import {
@@ -54,7 +55,7 @@ const tts = (nativeTtsAvailable() ? createNativeSpeechController(ttsOptions) : n
 const selectionMenu = createSelectionMenuController();
 
 const CHAPTER_CACHE = 'books-zh-chapters-v2';
-const READER_BUILD = '2026.12.22d';
+const READER_BUILD = '2026.12.22e';
 const REL_KIND_LABELS = {
   theme: '主题', character: '人物', plot: '情节', commentary: '解读',
   allusion: '典故', textual: '版本', reading: '读法',
@@ -88,7 +89,9 @@ let pendingSelectionClearTimer = 0;
 let selectionBarEl = null;
 let selectionBarGuardUntil = 0; // 点选区工具条按钮的宽限期：系统收起选区时不清掉待保存选区
 let lastHighlightColor = readLastHighlightColor(); // 原生菜单「划线」与写笔记使用的默认色（记住上次用色）
+let highlightColorNames = readHighlightColorNames(); // 5 色分类名称（用户可改，存 books-zh:highlight-color-names）
 let annotationFilter = 'all'; // 笔记与划线列表的颜色筛选（'all' 或 5 色 id）
+let annotationScope = 'book'; // 笔记与划线列表范围：'book' 当前书 / 'all' 全部书籍（书架入口）
 // 屏幕顶部正在读的位置：段落下标 + 在该段内的相对位置；换文字版本、横竖屏切换时用它重新定位
 let viewAnchor = { p: 0, fraction: 0 };
 const VIEW_TOP_SAFE = 72;
@@ -110,6 +113,7 @@ const ICONS = {
   download: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11m0 0 4-4m-4 4-4-4M5 20h14"/></svg>',
   bookmark: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6.5 4.5h11a1 1 0 0 1 1 1v14l-6.5-4.2-6.5 4.2v-14a1 1 0 0 1 1-1z"/></svg>',
   search: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="6.4"/><path d="m16 16 4.6 4.6"/></svg>',
+  note: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 19.5h4L19 9a2.12 2.12 0 0 0-3-3L5.5 16.5l-1 3z"/><path d="m14.5 7.5 3 3"/></svg>',
   edit: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 19.5h4L19 9a2.12 2.12 0 0 0-3-3L5.5 16.5l-1 3z"/><path d="m14.5 7.5 3 3"/></svg>',
   copy: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="10.5" height="10.5" rx="2.2"/><path d="M5.5 15V6.5a2 2 0 0 1 2-2H16"/></svg>',
   trash: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 7h14"/><path d="M10 11v6M14 11v6"/><path d="m7 7 1 11.4a1.2 1.2 0 0 0 1.2 1.1h5.6a1.2 1.2 0 0 0 1.2-1.1L17 7"/><path d="M9.5 7V5.2A1.2 1.2 0 0 1 10.7 4h2.6a1.2 1.2 0 0 1 1.2 1.2V7"/></svg>',
@@ -376,6 +380,7 @@ function shelfView() {
       '<div class="shelf-head-actions">' +
         '<span class="shelf-head-note">随身书房</span>' +
         '<button type="button" class="icon-btn shelf-search-btn" data-action="search" aria-label="搜索全书" title="搜索全书">' + icon('search') + '</button>' +
+        '<button type="button" class="icon-btn shelf-notes-btn" data-action="open-all-annotations" aria-label="笔记与划线" title="笔记与划线" aria-haspopup="dialog">' + icon('note') + '</button>' +
         '<button type="button" class="icon-btn shelf-backup-btn" data-action="backup" aria-label="备份与恢复" title="备份与恢复">' + icon('download') + '</button>' +
       '</div>' +
     '</header>' +
@@ -1593,6 +1598,10 @@ function settingsSheetHtml() {
             '<span class="setting-label">笔记与划线</span>' +
             '<span class="setting-row-value">' + (annotationCount > 0 ? '共 ' + annotationCount + ' 条' : '暂无') + '</span>' +
           '</button>' +
+          '<button type="button" class="setting-row setting-row--action" data-action="edit-color-names" aria-haspopup="dialog">' +
+            '<span class="setting-label">划线分类名称</span>' +
+            '<span class="setting-row-value">按颜色命名</span>' +
+          '</button>' +
           '<button type="button" class="setting-row setting-row--action" data-action="backup" aria-haspopup="dialog">' +
             '<span class="setting-label">备份与恢复</span>' +
             '<span class="setting-row-value">导出 / 导入</span>' +
@@ -1612,23 +1621,46 @@ function openSettingsSheet() {
   if (tts.isNative && typeof tts.refreshVoices === 'function') tts.refreshVoices();
 }
 
-// ---------- 笔记与划线列表（按颜色筛选 / 跳转正文） ----------
+// ---------- 笔记与划线列表（按颜色筛选 / 跳转正文；当前书或全部书籍） ----------
 
-function currentBookAnnotationGroups() {
-  const bookId = readerCtx ? readerCtx.bookId : (app.state.last && app.state.last.bookId);
-  if (!bookId) return [];
-  return groupAnnotationsForList(listAnnotations(app.state, bookId));
+function annotationEditionOrder() {
+  const order = {};
+  let idx = 0;
+  (app.manifest && app.manifest.books ? app.manifest.books : []).forEach(function (b) {
+    (b.editions || []).forEach(function (e) {
+      order[b.id + '\u0000' + e.id] = idx++;
+    });
+  });
+  return order;
 }
 
-function openAnnotationsSheet() {
-  if (!readerCtx) return;
+function currentBookAnnotationGroups() {
+  return currentAnnotationGroups('book');
+}
+
+function currentAnnotationGroups(scope) {
+  const all = scope === 'all';
+  const bookId = readerCtx ? readerCtx.bookId : (app.state.last && app.state.last.bookId);
+  if (!all && !bookId) return [];
+  const list = all ? listAnnotations(app.state) : listAnnotations(app.state, bookId);
+  return groupAnnotationsForList(list, { order: annotationEditionOrder() });
+}
+
+function openAnnotationsSheet(scope) {
+  if (scope === 'all') {
+    annotationScope = 'all';
+  } else {
+    if (!readerCtx) return;
+    annotationScope = 'book';
+  }
   annotationFilter = 'all';
   showSheet('annotations', annotationsSheetHtml());
 }
 
 function annotationsSheetHtml() {
-  const book = readerCtx ? findBook(readerCtx.bookId) : null;
-  const groups = currentBookAnnotationGroups();
+  const all = annotationScope === 'all';
+  const currentBook = readerCtx ? findBook(readerCtx.bookId) : null;
+  const groups = currentAnnotationGroups(all ? 'all' : 'book');
   const counts = annotationColorCounts(groups);
   if (annotationFilter !== 'all' && !HIGHLIGHT_COLORS.includes(annotationFilter)) annotationFilter = 'all';
   const filtered = filterAnnotationGroups(groups, annotationFilter);
@@ -1642,23 +1674,25 @@ function annotationsSheetHtml() {
     chips.push('<button type="button" class="ann-filter ann-filter--color' + (active ? ' is-active' : '') + (empty ? ' is-empty' : '') +
       '" data-action="annotation-filter" data-color="' + id + '" aria-pressed="' + (active ? 'true' : 'false') + '">' +
       '<span class="ann-filter-dot" data-color="' + id + '"></span>' +
-      '<span class="ann-filter-label">' + esc(HIGHLIGHT_COLOR_LABELS[id]) + '</span>' +
+      '<span class="ann-filter-label">' + esc(colorLabel(id)) + '</span>' +
       '<span class="ann-filter-count">' + counts[id] + '</span></button>');
   });
   const rows = filtered.map(function (g) {
-    const b = findBook(g.bookId) || book;
+    const b = findBook(g.bookId) || currentBook;
     const e = b ? findEdition(b, g.editionId) : null;
     const c = e ? e.chapters.find(function (x) { return x.n === g.chapter; }) : null;
-    const metaParts = [
+    const metaParts = [];
+    if (all) metaParts.push(b ? b.title : g.bookId);
+    metaParts.push(
       e ? e.name : g.editionId,
       c ? c.label + '　' + c.name : ('第 ' + g.chapter + ' ' + (b ? bookUnit(b) : '章')),
-      formatAnnotationParagraphs(g.paragraph, g.paragraphEnd),
-    ].filter(Boolean);
+      formatAnnotationParagraphs(g.paragraph, g.paragraphEnd)
+    );
     return '<li class="ann-item">' +
       '<a class="ann-card" href="' + readHash(g.bookId, g.editionId, g.chapter, g.paragraph) + '" data-ann-id="' + esc(g.id) + '" data-color="' + esc(g.color) + '">' +
         '<span class="ann-dot" data-color="' + esc(g.color) + '" aria-hidden="true"></span>' +
         '<span class="ann-main">' +
-          '<span class="ann-meta">' + esc(metaParts.join(' · ')) + '</span>' +
+          '<span class="ann-meta">' + esc(metaParts.filter(Boolean).join(' · ')) + '</span>' +
           '<span class="ann-quote" data-color="' + esc(g.color) + '">' + esc(g.exact) + '</span>' +
           (g.note ? '<span class="ann-note">' + esc(g.note) + '</span>' : '') +
         '</span>' +
@@ -1674,6 +1708,7 @@ function annotationsSheetHtml() {
   } else {
     body = '<ol class="ann-list">' + rows + '</ol>';
   }
+  const scopeName = all ? '全部书籍' : (currentBook ? currentBook.title : '');
   return '<div class="sheet-backdrop" data-action="close-sheet"></div>' +
     '<section class="sheet sheet--annotations" role="dialog" aria-modal="true" aria-labelledby="sheet-title">' +
       '<div class="sheet-grab" aria-hidden="true"></div>' +
@@ -1681,12 +1716,61 @@ function annotationsSheetHtml() {
         '<h2 id="sheet-title">笔记与划线</h2>' +
         '<button type="button" class="icon-btn" data-action="close-sheet" aria-label="关闭笔记与划线">' + icon('close') + '</button>' +
       '</div>' +
-      '<p class="sheet-sub">' + esc(book ? book.title : '') + ' · 共 ' + groups.length + ' 条</p>' +
+      '<p class="sheet-sub">' + esc(scopeName) + ' · 共 ' + groups.length + ' 条</p>' +
       '<div class="sheet-body">' +
         (groups.length ? '<div class="ann-filters" role="group" aria-label="按颜色筛选">' + chips.join('') + '</div>' : '') +
         body +
       '</div>' +
     '</section>';
+}
+
+// ---------- 划线分类名称（给 5 种颜色起名字） ----------
+
+function colorNamesSheetHtml() {
+  const rows = HIGHLIGHT_COLORS.map(function (id) {
+    const fallback = HIGHLIGHT_COLOR_LABELS[id];
+    const value = highlightColorNames[id] || fallback;
+    return '<label class="color-name-row">' +
+      '<span class="color-name-dot" data-color="' + id + '" aria-hidden="true"></span>' +
+      '<span class="color-name-default">' + esc(fallback) + '</span>' +
+      '<input class="color-name-input" type="text" data-color="' + id + '" maxlength="' + HIGHLIGHT_COLOR_NAME_MAX +
+        '" value="' + esc(value) + '" placeholder="' + esc(fallback) + '" aria-label="' + esc(fallback) + '分类名称" autocomplete="off">' +
+    '</label>';
+  }).join('');
+  return '<div class="sheet-backdrop" data-action="close-sheet"></div>' +
+    '<section class="sheet sheet--color-names" role="dialog" aria-modal="true" aria-labelledby="sheet-title">' +
+      '<div class="sheet-grab" aria-hidden="true"></div>' +
+      '<div class="sheet-head">' +
+        '<h2 id="sheet-title">划线分类名称</h2>' +
+        '<button type="button" class="icon-btn" data-action="close-sheet" aria-label="关闭分类名称">' + icon('close') + '</button>' +
+      '</div>' +
+      '<p class="sheet-sub">给 5 种划线颜色起名字（如 金句 / 疑问 / 素材）；留空使用默认色名</p>' +
+      '<div class="sheet-body">' +
+        '<div class="color-name-list">' + rows + '</div>' +
+        '<div class="color-name-actions">' +
+          '<button type="button" class="ghost-btn" data-action="reset-color-names">恢复默认</button>' +
+          '<button type="button" class="primary-cta color-name-save" data-action="save-color-names">保存</button>' +
+        '</div>' +
+        '<p class="note-hint">分类名称只保存在本机，不随备份导出 / 导入。</p>' +
+      '</div>' +
+    '</section>';
+}
+
+function openColorNamesSheet() {
+  showSheet('color-names', colorNamesSheetHtml());
+}
+
+function saveColorNamesFromSheet(resetDefaults) {
+  const sheet = sheetRoot.querySelector('.sheet--color-names');
+  const picked = {};
+  HIGHLIGHT_COLORS.forEach(function (id) {
+    const input = sheet ? sheet.querySelector('input[data-color="' + id + '"]') : null;
+    picked[id] = resetDefaults ? HIGHLIGHT_COLOR_LABELS[id] : (input ? input.value : '');
+  });
+  highlightColorNames = writeHighlightColorNames(null, picked);
+  annotationFilter = 'all';
+  closeSheet();
+  showToast(resetDefaults ? '已恢复默认分类名称' : '分类名称已保存');
 }
 
 // ---------- 全文搜索 ----------
@@ -1831,6 +1915,20 @@ function rememberHighlightColor(color) {
   return value;
 }
 
+function colorLabel(color) {
+  return highlightColorLabel(color, highlightColorNames);
+}
+
+function syncSelectionBarColorLabels() {
+  if (!selectionBarEl) return;
+  selectionBarEl.querySelectorAll('.selection-swatch').forEach(function (btn) {
+    const id = btn.getAttribute('data-color');
+    const label = colorLabel(id) + '划线';
+    btn.setAttribute('aria-label', label);
+    btn.setAttribute('title', label);
+  });
+}
+
 function ensureSelectionBar() {
   if (selectionBarEl) return selectionBarEl;
   selectionBarEl = document.createElement('div');
@@ -1840,7 +1938,7 @@ function ensureSelectionBar() {
   selectionBarEl.setAttribute('aria-label', '划线操作');
   selectionBarEl.hidden = true;
   const swatches = HIGHLIGHT_COLORS.map(function (id) {
-    const label = HIGHLIGHT_COLOR_LABELS[id] || id;
+    const label = colorLabel(id);
     return '<button type="button" class="selection-swatch" data-action="selection-hl" data-color="' + id +
       '" aria-label="' + esc(label) + '划线" title="' + esc(label) + '划线" disabled></button>';
   }).join('');
@@ -1886,6 +1984,7 @@ function renderSelectionBar(flags, hasSelection) {
     return;
   }
   const bar = ensureSelectionBar();
+  syncSelectionBarColorLabels();
   const state = selectionBarState(pendingSelection, flags || { selectionPresent: false, inBody: false });
   bar.hidden = false;
   document.body.classList.add('selection-bar-open');
@@ -2317,8 +2416,9 @@ function openHighlightActionsSheet(annotationId) {
   const locationLabel = (b ? b.title : existing.bookId) + ' · ' +
     (c ? c.label + '　' + c.name : ('第 ' + existing.chapter + ' ' + (b ? bookUnit(b) : '章')));
   const colorDots = HIGHLIGHT_COLORS.map(function (id) {
+    const label = colorLabel(id);
     return '<button type="button" class="hl-color-dot" data-action="hl-color" data-id="' + esc(existing.id) +
-      '" data-color="' + id + '" aria-label="' + esc(HIGHLIGHT_COLOR_LABELS[id]) + '" aria-pressed="' +
+      '" data-color="' + id + '" aria-label="' + esc(label) + '" title="' + esc(label) + '" aria-pressed="' +
       (id === color ? 'true' : 'false') + '"></button>';
   }).join('');
   hideSelectionBar();
@@ -2363,8 +2463,9 @@ function openHighlightActionsSheet(annotationId) {
 function noteSheetHtml(quote, note, locationLabel, isExisting, color) {
   const colorValue = normalizeHighlightColor(color);
   const colorDots = HIGHLIGHT_COLORS.map(function (id) {
+    const label = colorLabel(id);
     return '<button type="button" class="hl-color-dot" data-action="note-color" data-color="' + id +
-      '" aria-label="' + esc(HIGHLIGHT_COLOR_LABELS[id]) + '" aria-pressed="' + (id === colorValue ? 'true' : 'false') + '"></button>';
+      '" aria-label="' + esc(label) + '" title="' + esc(label) + '" aria-pressed="' + (id === colorValue ? 'true' : 'false') + '"></button>';
   }).join('');
   return '<div class="sheet-backdrop" data-action="close-sheet"></div>' +
     '<section class="sheet sheet--note" role="dialog" aria-modal="true" aria-labelledby="sheet-title">' +
@@ -3061,13 +3162,17 @@ function onClick(e) {
       return;
     }
     if (action === 'settings') { e.preventDefault(); openSettingsSheet(); return; }
-    if (action === 'open-annotations') { e.preventDefault(); openAnnotationsSheet(); return; }
+    if (action === 'open-annotations') { e.preventDefault(); openAnnotationsSheet('book'); return; }
+    if (action === 'open-all-annotations') { e.preventDefault(); openAnnotationsSheet('all'); return; }
     if (action === 'annotation-filter') {
       e.preventDefault();
       annotationFilter = actionEl.getAttribute('data-color') || 'all';
       showSheet('annotations', annotationsSheetHtml());
       return;
     }
+    if (action === 'edit-color-names') { e.preventDefault(); openColorNamesSheet(); return; }
+    if (action === 'save-color-names') { e.preventDefault(); saveColorNamesFromSheet(false); return; }
+    if (action === 'reset-color-names') { e.preventDefault(); saveColorNamesFromSheet(true); return; }
     if (action === 'toc') { e.preventDefault(); openTocSheet(); return; }
     if (action === 'bookmarks') { e.preventDefault(); openBookmarksSheet(); return; }
     if (action === 'add-bookmark') { e.preventDefault(); addCurrentBookmark(); return; }

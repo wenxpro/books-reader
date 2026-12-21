@@ -1,7 +1,15 @@
 // annotation-list.js — 「笔记与划线」列表的纯逻辑：跨段整组合并、按颜色筛选与计数（不依赖 DOM）
 import { HIGHLIGHT_COLORS, normalizeHighlightColor } from './state.js';
 
-function compareGroups(a, b) {
+function compareGroups(a, b, order) {
+  if (order) {
+    const ao = order[a.bookId + '\u0000' + a.editionId];
+    const bo = order[b.bookId + '\u0000' + b.editionId];
+    if (ao !== undefined || bo !== undefined) {
+      const rank = (ao === undefined ? 99999 : ao) - (bo === undefined ? 99999 : bo);
+      if (rank !== 0) return rank;
+    }
+  }
   return (a.chapter - b.chapter)
     || (a.paragraph - b.paragraph)
     || (a.start - b.start)
@@ -11,7 +19,9 @@ function compareGroups(a, b) {
 
 // 把 annotations 合并成列表条目：跨段划线（同 groupId）合并为一条，quote 用换行连接；
 // 单段 / 旧记录（无 groupId）各为一条。返回按章 / 段 / 起点排序的数组。
-export function groupAnnotationsForList(annotations) {
+// options.order 可选：{ '<bookId>\0<editionId>': rank } 用于全书列表按书架顺序 / 版本顺序排。
+export function groupAnnotationsForList(annotations, options) {
+  const order = options && options.order ? options.order : null;
   const list = Array.isArray(annotations) ? annotations.filter(Boolean) : [];
   const buckets = new Map();
   list.forEach(function (a) {
@@ -53,7 +63,7 @@ export function groupAnnotationsForList(annotations) {
       createdAt: Number.isFinite(createdAt) ? createdAt : 0,
     });
   });
-  groups.sort(compareGroups);
+  groups.sort(function (a, b) { return compareGroups(a, b, order); });
   return groups;
 }
 

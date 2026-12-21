@@ -6,7 +6,7 @@
 
 ```text
 index.html               阅读器入口（style.css → host/dsh-base.css → theme-ios.css → host/dsh-final.css，head 同步加载 host/dsh-embed.js）
-app.js / lib/            阅读器主程序：路由、进度、书签、备份、朗读、跨书关联、host-bridge.js、selection-bar.js（选区工具条状态与 5 色色名）、annotation-list.js（笔记与划线列表：跨段合并、按颜色筛选与计数）、selection-menu.js（原生系统选区菜单增强适配层）；annotations.color 存 5 色分类（默认 amber），上次用色存 localStorage books-zh:highlight-color（不进备份）
+app.js / lib/            阅读器主程序：路由、进度、书签、备份、朗读、跨书关联、host-bridge.js、selection-bar.js（选区工具条状态与 5 色色名 / 自定义分类名）、annotation-list.js（笔记与划线列表：跨段合并、按书架顺序、按颜色筛选与计数）、selection-menu.js（原生系统选区菜单增强适配层）；annotations.color 存 5 色分类（默认 amber），上次用色存 localStorage books-zh:highlight-color、分类名称存 books-zh:highlight-color-names（均不进备份）
 style.css                基础布局与组件样式
 theme-ios.css            iOS 外观唯一来源（html[data-ios-theme]，light / white / dark）
 host/                    DSH 嵌入模式：dsh-base.css（布局/隐藏项）、dsh-final.css（派生变量）、dsh-embed.js（宿主主题桥）

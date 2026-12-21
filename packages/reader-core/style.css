@@ -2035,6 +2035,14 @@ html.sheet-open .toast {
   width: 20px;
   height: 20px;
 }
+.shelf-notes-btn {
+  width: 38px;
+  height: 38px;
+}
+.shelf-notes-btn .ico {
+  width: 20px;
+  height: 20px;
+}
 
 @media (hover: hover) {
   .setting-row--action:hover,
@@ -3636,7 +3644,8 @@ mark.user-hl,
 .selection-swatch,
 .hl-color-dot,
 .ann-dot,
-.ann-filter-dot {
+.ann-filter-dot,
+.color-name-dot {
   --hl-tint: var(--hl-amber);
   --hl-line: var(--hl-amber-line);
   --hl-dot: var(--hl-dot-amber);
@@ -3646,7 +3655,8 @@ mark.user-hl[data-color="rose"],
 .selection-swatch[data-color="rose"],
 .hl-color-dot[data-color="rose"],
 .ann-dot[data-color="rose"],
-.ann-filter-dot[data-color="rose"] {
+.ann-filter-dot[data-color="rose"],
+.color-name-dot[data-color="rose"] {
   --hl-tint: var(--hl-rose);
   --hl-line: var(--hl-rose-line);
   --hl-dot: var(--hl-dot-rose);
@@ -3656,7 +3666,8 @@ mark.user-hl[data-color="sage"],
 .selection-swatch[data-color="sage"],
 .hl-color-dot[data-color="sage"],
 .ann-dot[data-color="sage"],
-.ann-filter-dot[data-color="sage"] {
+.ann-filter-dot[data-color="sage"],
+.color-name-dot[data-color="sage"] {
   --hl-tint: var(--hl-sage);
   --hl-line: var(--hl-sage-line);
   --hl-dot: var(--hl-dot-sage);
@@ -3666,7 +3677,8 @@ mark.user-hl[data-color="sky"],
 .selection-swatch[data-color="sky"],
 .hl-color-dot[data-color="sky"],
 .ann-dot[data-color="sky"],
-.ann-filter-dot[data-color="sky"] {
+.ann-filter-dot[data-color="sky"],
+.color-name-dot[data-color="sky"] {
   --hl-tint: var(--hl-sky);
   --hl-line: var(--hl-sky-line);
   --hl-dot: var(--hl-dot-sky);
@@ -3676,7 +3688,8 @@ mark.user-hl[data-color="lilac"],
 .selection-swatch[data-color="lilac"],
 .hl-color-dot[data-color="lilac"],
 .ann-dot[data-color="lilac"],
-.ann-filter-dot[data-color="lilac"] {
+.ann-filter-dot[data-color="lilac"],
+.color-name-dot[data-color="lilac"] {
   --hl-tint: var(--hl-lilac);
   --hl-line: var(--hl-lilac-line);
   --hl-dot: var(--hl-dot-lilac);
@@ -4354,11 +4367,91 @@ html[data-ios-theme] .note-delete-btn {
   text-align: center;
 }
 
+/* 划线分类名称编辑 */
+.color-name-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 4px 0 0;
+}
+.color-name-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 12px;
+  border-radius: 14px;
+  background: var(--surface);
+  box-shadow: inset 0 0 0 .5px var(--line);
+}
+.color-name-dot {
+  flex: 0 0 auto;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--hl-dot);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .35);
+}
+.color-name-default {
+  flex: 0 0 auto;
+  min-width: 4.8em;
+  color: var(--ink-muted);
+  font-family: var(--font-ui);
+  font-size: 12.5px;
+  font-weight: 600;
+}
+.color-name-input {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 38px;
+  padding: 0 10px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  outline: none;
+  background: var(--surface-2);
+  color: var(--ink);
+  font-family: var(--font-ui);
+  font-size: 14px;
+  font-weight: 550;
+  transition: border-color .15s ease, box-shadow .15s ease;
+}
+.color-name-input:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px var(--accent-soft);
+}
+.color-name-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 16px;
+}
+.color-name-save {
+  width: auto;
+  min-width: 104px;
+  min-height: 44px;
+  margin-left: auto;
+  padding: 0 24px;
+  border-radius: 12px;
+  justify-content: center;
+}
+
 html[data-ios-theme] .sheet--search,
 html[data-ios-theme] .sheet--annotations,
+html[data-ios-theme] .sheet--color-names,
 html[data-ios-theme] .sheet--hl-actions,
 html[data-ios-theme] .sheet--note {
   background: var(--ios-grouped-bg);
+}
+html[data-ios-theme] .color-name-row {
+  background: var(--ios-card-bg);
+  box-shadow: none;
+}
+html[data-ios-theme] .color-name-input {
+  border-color: var(--ios-separator-soft);
+  background: var(--ios-fill);
+}
+html[data-ios-theme] .color-name-input:focus {
+  border-color: var(--ios-accent);
+  box-shadow: 0 0 0 2px var(--accent-soft);
 }
 html[data-ios-theme] .ann-card {
   background: var(--ios-card-bg);

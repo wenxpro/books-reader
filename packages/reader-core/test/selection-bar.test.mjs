@@ -6,7 +6,8 @@ import { fileURLToPath } from 'node:url'
 
 import {
   highlightAllowed, selectionBarState, SELECTION_HINT_INVALID, SELECTION_QUOTE_MAX, HIGHLIGHT_PLAIN_TOAST,
-  HIGHLIGHT_COLOR_LABELS, HIGHLIGHT_LAST_COLOR_KEY, highlightColorLabel,
+  HIGHLIGHT_COLOR_LABELS, HIGHLIGHT_LAST_COLOR_KEY, HIGHLIGHT_COLOR_NAMES_KEY, HIGHLIGHT_COLOR_NAME_MAX,
+  highlightColorLabel, sanitizeHighlightColorName, defaultHighlightColorNames, readHighlightColorNames, writeHighlightColorNames,
 } from '../lib/selection-bar.js'
 import { HIGHLIGHT_COLORS, normalizeHighlightColor } from '../lib/state.js'
 
@@ -99,4 +100,57 @@ test('selection-bar: 5 色纯视觉划线色与默认色', () => {
   assert.match(quote, /border-left: 2px solid var\(--hl-line\);/)
   assert.match(css, /\.hl-color-dot\s*\{/)
   assert.match(css, /\.selection-swatch\s*\{/)
+})
+
+test('selection-bar: 划线分类名称可自定义、清洗、持久化与回退默认', () => {
+  const storeData = new Map()
+  const storage = {
+    getItem: (k) => (storeData.has(k) ? storeData.get(k) : null),
+    setItem: (k, v) => { storeData.set(k, String(v)) },
+  }
+  // 默认名称
+  assert.deepEqual(readHighlightColorNames(storage), defaultHighlightColorNames())
+  assert.equal(highlightColorLabel('amber', null), '琥珀黄')
+  assert.equal(highlightColorLabel('bad', null), '琥珀黄')
+  // 清洗：折叠空白 / 去首尾 / 截断 / 空值回退
+  assert.equal(sanitizeHighlightColorName('  金句   摘录  ', '琥珀黄'), '金句 摘录')
+  assert.equal(sanitizeHighlightColorName('', '琥珀黄'), '琥珀黄')
+  assert.equal(sanitizeHighlightColorName('   ', '珊瑚粉'), '珊瑚粉')
+  assert.equal(sanitizeHighlightColorName('一二三四五六七八九十', '琥珀黄').length, HIGHLIGHT_COLOR_NAME_MAX)
+  // 写入 / 读取
+  const saved = writeHighlightColorNames(storage, { amber: ' 金句 ', rose: '疑问', sage: '', sky: '素材素材素材素材素材', lilac: '   ' })
+  assert.equal(saved.amber, '金句')
+  assert.equal(saved.rose, '疑问')
+  assert.equal(saved.sage, '鼠尾草绿')
+  assert.equal(saved.sky.length, HIGHLIGHT_COLOR_NAME_MAX)
+  assert.equal(saved.lilac, '藕紫')
+  assert.equal(JSON.parse(storeData.get(HIGHLIGHT_COLOR_NAMES_KEY)).rose, '疑问')
+  const read = readHighlightColorNames(storage)
+  assert.deepEqual(read, saved)
+  assert.equal(highlightColorLabel('amber', read), '金句')
+  assert.equal(highlightColorLabel('rose', read), '疑问')
+  assert.equal(highlightColorLabel('lilac', read), '藕紫')
+  // 损坏 JSON / 非对象回退默认
+  storeData.set(HIGHLIGHT_COLOR_NAMES_KEY, '{bad')
+  assert.deepEqual(readHighlightColorNames(storage), defaultHighlightColorNames())
+  storeData.set(HIGHLIGHT_COLOR_NAMES_KEY, '[]')
+  assert.deepEqual(readHighlightColorNames(storage), defaultHighlightColorNames())
+})
+
+test('selection-bar: 分类名称接入色点提示 / 列表筛选 / 设置页入口', () => {
+  const app = read('app.js')
+  assert.match(app, /let highlightColorNames = readHighlightColorNames\(\)/)
+  assert.match(app, /function colorLabel\(color\)/)
+  assert.match(app, /function syncSelectionBarColorLabels\(\)/)
+  assert.match(app, /data-action="edit-color-names"/)
+  assert.match(app, /<span class="setting-label">划线分类名称<\/span>/)
+  assert.match(app, /function colorNamesSheetHtml\(\)/)
+  assert.match(app, /data-action="save-color-names"/)
+  assert.match(app, /data-action="reset-color-names"/)
+  assert.match(app, /function saveColorNamesFromSheet\(resetDefaults\)/)
+  assert.match(app, /writeHighlightColorNames\(null, picked\)/)
+  assert.match(app, /data-action="open-all-annotations"/)
+  assert.match(app, /shelf-notes-btn/)
+  assert.match(app, /annotationScope = 'all'/)
+  assert.match(app, /const scopeName = all \? '全部书籍'/)
 })
