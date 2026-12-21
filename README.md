@@ -29,7 +29,7 @@ books-reader/
 │   ├── content-authoring.md          内容目录与书稿格式规范（book.json / 章节 / 白话 / links / search-index / 笔记备份）
 │   ├── host-contract.md              契约、路由/白名单、状态 API、嵌入协议
 │   ├── host-seams.md                 DSH 宿主接缝登记（0.1.x 实测记录 + 0.2.0 说明）
-│   └── reader-next.md                下一步设计记录（显式划线模式、Vite + Vue 3 + Vant 4）
+│   └── reader-next.md                设计记录（划线交互、页面栈、Vite + Vue 3 + Vant 4）
 ├── scripts/                          sync-core、validate、precommit、smoke、e2e-host、release 校验
 └── .github/workflows/{verify,release}.yml
 ```

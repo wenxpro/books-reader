@@ -6,7 +6,7 @@
 
 ```text
 index.html               阅读器入口（style.css → host/dsh-base.css → theme-ios.css → host/dsh-final.css，head 同步加载 host/dsh-embed.js）
-app.js / lib/            阅读器主程序：路由、进度、书签、备份、朗读、跨书关联、host-bridge.js、selection-bar.js（选区工具条状态与 5 色色名 / 自定义分类名）、annotation-list.js（笔记与划线列表：跨段合并、按书架顺序、按颜色筛选与计数）、selection-menu.js（原生系统选区菜单增强适配层）；annotations.color 存 5 色分类（默认 amber），上次用色存 localStorage books-zh:highlight-color、分类名称存 books-zh:highlight-color-names（均不进备份）
+app.js / lib/            阅读器主程序：路由与页面栈（语义父级 + 下钻压栈 / 同层替换 / 父级弹出，lib/router.js）、进度、书签、备份、朗读、跨书关联、host-bridge.js、selection-bar.js（选区工具条状态与 5 色色名 / 自定义分类名）、annotation-list.js（笔记与划线列表：跨段合并、按书架顺序、按颜色筛选与计数）、selection-menu.js（原生系统选区菜单增强适配层）；annotations.color 存 5 色分类（默认 amber），上次用色存 localStorage books-zh:highlight-color、分类名称存 books-zh:highlight-color-names（均不进备份）
 style.css                基础布局与组件样式
 theme-ios.css            iOS 外观唯一来源（html[data-ios-theme]，light / white / dark）
 host/                    DSH 嵌入模式：dsh-base.css（布局/隐藏项）、dsh-final.css（派生变量）、dsh-embed.js（宿主主题桥）
@@ -55,9 +55,9 @@ node tools/build-data.mjs --root <内容目录>
 - 关联：`<内容目录>/links/*.jsonl|json`；构建时解析 `exact` 锚点并校验；
 - 输出 `<内容目录>/data/library.json`、`data/relations.json` 与 `data/search-index.json`（全文搜索索引），其中 `file` / `plainFile` 为 `../<内容目录内路径>`。
 
-阅读器还提供：书架页头全文搜索（按需加载 `search-index.json`）、显式划线模式（顶栏「划线」进入，底部模式条「划线/写笔记」，顶栏「笔记与划线」列表管理；白话模式不可用）、备份 v2（`annotations`，兼容 v1 备份）。
+阅读器还提供：书架页头全文搜索（按需加载 `search-index.json`）、原生选区 + 菜单划线 / 底部工具条 5 色纸感高亮（点已有高亮换色 / 写笔记 / 复制 / 删除撤销；白话模式不可用）、阅读设置页「笔记与划线」（当前书，按颜色筛选、跨段合并、跳段；分类名称可自定义；书架顶栏可查看全部书籍）、页面栈（书架 ← 书页 ← 正文；同层翻章 / 跳段替换当前记录，回到书架后系统返回不会退回文章）、备份 v2（`annotations`，兼容 v1 备份）。
 
-> 交互与构建调整记录见 [`docs/reader-next.md`](../../docs/reader-next.md)：显式划线模式已实现，Vite + Vue 3 + Vant 4 技术栈待实施；当前行为仍以本文为准。
+> 交互与构建调整记录见 [`docs/reader-next.md`](../../docs/reader-next.md)：划线交互、分类命名与页面栈已实现，Vite + Vue 3 + Vant 4 技术栈待实施；当前行为仍以本文为准。
 
 ## 宿主模式与协议
 

@@ -55,3 +55,25 @@ export function readHash(bookId, editionId, n, paragraph) {
   if (Number.isInteger(paragraph) && paragraph >= 0) h += '?p=' + paragraph;
   return h;
 }
+
+// 页面的语义父级（用于「返回目录 / 返回书架」与历史栈回退）：
+//   read → 对应版本的 book 页；book → shelf；shelf → 无。
+export function parentHashForRoute(route) {
+  if (!route || typeof route !== 'object') return null;
+  if (route.name === 'read' && route.bookId && route.editionId) return bookHash(route.bookId, route.editionId);
+  if (route.name === 'book') return shelfHash();
+  return null;
+}
+
+// 站内链接的页面栈策略：
+//   replace — 同一层页面（翻章 / 目录跳转 / 切版本 / 列表跳段落）替换当前历史条目，不堆栈；
+//   up      — 回到语义父级（书页→书架、阅读页→书页），优先 history.back() 弹出；
+//   push    — 进入更深一层（书架→书页/阅读页、书页→阅读页）压入一条历史。
+export function routeLinkMode(fromRoute, toRoute) {
+  const a = fromRoute && fromRoute.name;
+  const b = toRoute && toRoute.name;
+  if (a === 'notfound') return 'replace';
+  if (a && a === b) return 'replace';
+  if ((a === 'book' && b === 'shelf') || (a === 'read' && b === 'book')) return 'up';
+  return 'push';
+}

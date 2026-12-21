@@ -5,7 +5,7 @@
 // - 正文内容更新时同时改 VERSION 与 CHAPTER_CACHE 版本，避免旧章节缓存残留
 // VERSION 只用于命名外壳缓存；前端资源已走网络优先，通常不需要手动递增。
 
-const VERSION = '2026.12.22e';
+const VERSION = '2026.12.22f';
 const SHELL_CACHE = 'books-zh-shell-' + VERSION;
 const CHAPTER_CACHE = 'books-zh-chapters-v2';
 

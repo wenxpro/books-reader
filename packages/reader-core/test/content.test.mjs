@@ -5,7 +5,7 @@ import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { parseRoute, shelfHash, bookHash, readHash } from '../lib/router.js';
+import { parseRoute, shelfHash, bookHash, readHash, parentHashForRoute, routeLinkMode } from '../lib/router.js';
 import { parseChapterMarkdown } from '../lib/markdown.js';
 import {
   emptyState, normalizeState, loadState, saveState, recordPosition, markRead, markUnread,
@@ -84,6 +84,33 @@ test('hash 构造函数可被 parseRoute 还原', () => {
   assert.equal(rp.bookId, 'jinpingmei-daodu');
   assert.equal(rp.n, 3);
   assert.equal(rp.paragraph, 1);
+});
+
+test('路由页面栈：语义父级与站内链接策略（replace / up / push）', () => {
+  const shelf = parseRoute('#/');
+  const book = parseRoute('#/book/jinpingmei/chongzhen');
+  const read1 = parseRoute('#/read/jinpingmei/chongzhen/1');
+  const read2 = parseRoute('#/read/jinpingmei/chongzhen/2?p=3');
+  const book2 = parseRoute('#/book/jinpingmei/cihua');
+  assert.equal(parentHashForRoute(shelf), null);
+  assert.equal(parentHashForRoute(book), '#/');
+  assert.equal(parentHashForRoute(read1), '#/book/jinpingmei/chongzhen');
+  assert.equal(parentHashForRoute(null), null);
+  // 同层替换：翻章 / 选段落 / 切版本，不再压历史栈
+  assert.equal(routeLinkMode(read1, read2), 'replace');
+  assert.equal(routeLinkMode(book, book2), 'replace');
+  assert.equal(routeLinkMode(shelf, shelf), 'replace');
+  // 回到语义父级
+  assert.equal(routeLinkMode(read1, book), 'up');
+  assert.equal(routeLinkMode(book, shelf), 'up');
+  // 下钻才压栈
+  assert.equal(routeLinkMode(shelf, book), 'push');
+  assert.equal(routeLinkMode(shelf, read1), 'push');
+  assert.equal(routeLinkMode(book, read1), 'push');
+  // 找不到的页面离开时替换，不把错误页留在返回栈里
+  const missing = parseRoute('#/nope');
+  assert.equal(routeLinkMode(missing, shelf), 'replace');
+  assert.equal(routeLinkMode(missing, book), 'replace');
 });
 
 // ---------- 数据清单 ----------

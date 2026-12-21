@@ -1,5 +1,5 @@
 // 手机阅读器 · 主程序（无依赖，原生 ES Modules）
-import { parseRoute, shelfHash, bookHash, readHash } from './lib/router.js';
+import { parseRoute, shelfHash, bookHash, readHash, parentHashForRoute, routeLinkMode } from './lib/router.js';
 import {
   loadState, saveState, getProgress, readCount, isRead, markRead, markUnread,
   recordPosition, getPosition, getLastLocation, progressKey,
@@ -55,7 +55,7 @@ const tts = (nativeTtsAvailable() ? createNativeSpeechController(ttsOptions) : n
 const selectionMenu = createSelectionMenuController();
 
 const CHAPTER_CACHE = 'books-zh-chapters-v2';
-const READER_BUILD = '2026.12.22e';
+const READER_BUILD = '2026.12.22f';
 const REL_KIND_LABELS = {
   theme: '主题', character: '人物', plot: '情节', commentary: '解读',
   allusion: '典故', textual: '版本', reading: '读法',
@@ -92,6 +92,7 @@ let lastHighlightColor = readLastHighlightColor(); // 原生菜单「划线」�
 let highlightColorNames = readHighlightColorNames(); // 5 色分类名称（用户可改，存 books-zh:highlight-color-names）
 let annotationFilter = 'all'; // 笔记与划线列表的颜色筛选（'all' 或 5 色 id）
 let annotationScope = 'book'; // 笔记与划线列表范围：'book' 当前书 / 'all' 全部书籍（书架入口）
+let lastRenderedHash = ''; // 上一个渲染的 hash（用于外部 hashchange 时补全历史状态）
 // 屏幕顶部正在读的位置：段落下标 + 在该段内的相对位置；换文字版本、横竖屏切换时用它重新定位
 let viewAnchor = { p: 0, fraction: 0 };
 const VIEW_TOP_SAFE = 72;
@@ -1045,7 +1046,7 @@ function handleNativeTtsChapter(chapter) {
   const edition = book ? findEdition(book, chapter.editionId) : null;
   if (!book || !edition || !edition.chapters.some(function (c) { return c.n === chapter.n; })) return;
   // 原生跨章连播跟着换页面：replace 不往历史里堆条目，返回手势仍回到进入朗读前的页面
-  location.replace(readHash(chapter.bookId, chapter.editionId, chapter.n));
+  replaceRoute(readHash(chapter.bookId, chapter.editionId, chapter.n));
 }
 
 async function fetchTtsParagraphs(chapter, mode) {
@@ -1252,7 +1253,7 @@ function handleTtsFinish() {
     pendingTts = { bookId: bookId, editionId: editionId, n: next.n };
     showToast('本' + unit + '读完 · 自动连播下一' + unit);
     // 自动连播换章用 replace：避免返回手势需要一章一章往回退
-    location.replace(readHash(bookId, editionId, next.n));
+    replaceRoute(readHash(bookId, editionId, next.n));
   } else {
     showToast('全书朗读完毕');
   }
@@ -2952,6 +2953,137 @@ async function cacheBookEdition(btn) {
 
 // ---------- 路由与事件 ----------
 
+// ---------- 页面栈（History API）：语义层级上钻 + 同层替换 + 下钻压栈 ----------
+//
+// 语义层级：shelf（#/） ← book（#/book/<id>/<edition>） ← read（#/read/<id>/<edition>/<n>）
+//   * 下钻（书架→书页 / 书架→正文 / 书页→正文）：pushState 压入一条；
+//   * 同层（翻章 / 选段 / 目录跳转 / 切换版本 / 页内列表跳转）：replaceState 替换当前条目，
+//     返回时直接回到进入阅读前的页面，不用一章一章往回退；
+//   * 回到父级（正文「返回目录」、书页「返回书架」）：若上一条浏览器记录就是父级则 history.back()
+//     弹出；否则（如从书架「继续阅读」直达正文、深链进入）把当前条目替换成父级，
+//     保证从父级再返回时回到书架而不是又回到文章。
+// 每条被 App 创建的历史记录带 history.state.bz = { hash, depth, prev, parent }。
+
+function currentAppHash() {
+  return location.hash || '#/';
+}
+
+function normalizeRouteHash(href) {
+  const raw = String(href || '');
+  if (!raw) return '#/';
+  return raw.charAt(0) === '#' ? raw : '#' + raw;
+}
+
+function ensureHistoryState() {
+  const hash = currentAppHash();
+  const state = history.state;
+  const existing = state && state.bz && typeof state.bz === 'object' ? state.bz : null;
+  if (existing && existing.hash === hash) return existing;
+  const prevHash = lastRenderedHash && lastRenderedHash !== hash ? lastRenderedHash : null;
+  const prevDepth = existing && Number.isInteger(existing.depth) ? existing.depth : -1;
+  const next = {
+    hash: hash,
+    depth: prevHash ? Math.max(1, prevDepth + 1) : 0,
+    prev: prevHash,
+    parent: parentHashForRoute(parseRoute(hash)),
+  };
+  try {
+    // 首次以无 hash 的地址打开书架时不强行补 #/（保持地址原样），仅记录状态
+    history.replaceState({ bz: next }, '', location.hash ? hash : '');
+  } catch (err) { /* 某些嵌入宿主限制 history 时忽略 */ }
+  return next;
+}
+
+function pushRoute(href) {
+  const target = normalizeRouteHash(href);
+  const curHash = currentAppHash();
+  if (target === curHash) return false;
+  const cur = ensureHistoryState();
+  try {
+    history.pushState({
+      bz: {
+        hash: target,
+        depth: (cur.depth || 0) + 1,
+        prev: curHash,
+        parent: parentHashForRoute(parseRoute(target)),
+      },
+    }, '', target);
+  } catch (err) {
+    location.hash = target;
+    return true;
+  }
+  onRoute();
+  return true;
+}
+
+function replaceRoute(href) {
+  const target = normalizeRouteHash(href);
+  const curHash = currentAppHash();
+  if (target === curHash) return false;
+  const cur = ensureHistoryState();
+  try {
+    history.replaceState({
+      bz: {
+        hash: target,
+        depth: cur.depth || 0,
+        prev: cur.prev || null,
+        parent: parentHashForRoute(parseRoute(target)),
+      },
+    }, '', target);
+  } catch (err) {
+    location.replace(target);
+    return true;
+  }
+  onRoute();
+  return true;
+}
+
+// 回到语义父级：上一条浏览器记录正是父级时弹出，否则把当前条目替换为父级
+function goUpRoute(parentHref) {
+  const target = normalizeRouteHash(parentHref);
+  const cur = ensureHistoryState();
+  if ((cur.depth || 0) > 0 && cur.prev === target) {
+    history.back();
+    return;
+  }
+  try {
+    history.replaceState({
+      bz: {
+        hash: target,
+        depth: cur.depth || 0,
+        prev: cur.prev || null,
+        parent: parentHashForRoute(parseRoute(target)),
+      },
+    }, '', target);
+  } catch (err) {
+    location.replace(target);
+    return;
+  }
+  onRoute();
+}
+
+// 拦截站内 hash 链接（普通左键 / 键盘回车触发 click）：按页面栈策略决定 push / replace / up
+function handleRouteLinkClick(e, link) {
+  if (!link || e.defaultPrevented) return false;
+  if (e.button !== undefined && e.button !== 0) return false;
+  if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return false;
+  const href = link.getAttribute('href') || '';
+  if (href.indexOf('#/') !== 0) return false;
+  e.preventDefault();
+  const curHash = currentAppHash();
+  if (href === curHash) {
+    if (link.closest && link.closest('#sheet-root')) closeSheet();
+    return true;
+  }
+  const from = parseRoute(location.hash);
+  const to = parseRoute(href);
+  const mode = routeLinkMode(from, to);
+  if (mode === 'up') goUpRoute(href);
+  else if (mode === 'replace') replaceRoute(href);
+  else pushRoute(href);
+  return true;
+}
+
 function renderNotFound() {
   document.title = '找不到页面 · books-zh';
   document.body.dataset.view = 'notfound';
@@ -2966,6 +3098,8 @@ function renderNotFound() {
 function onRoute() {
   const route = parseRoute(location.hash);
   const seq = ++renderSeq;
+  ensureHistoryState();
+  lastRenderedHash = currentAppHash();
 
   flushReader();
   readerCtx = null;
@@ -3012,6 +3146,17 @@ function onRoute() {
     let edition = route.editionId ? findEdition(book, route.editionId) : null;
     if (route.editionId && !edition) { renderNotFound(); return; }
     if (!edition) edition = lastEditionForBook(book);
+    // 书页 URL 统一带上解析后的版本：与阅读页「返回目录」的目标一致，back() 才能命中上一条记录
+    if (!route.editionId) {
+      const canonical = bookHash(book.id, edition.id);
+      if (canonical !== currentAppHash()) {
+        const cur = ensureHistoryState();
+        try {
+          history.replaceState({ bz: Object.assign({}, cur, { hash: canonical }) }, '', canonical);
+          lastRenderedHash = canonical;
+        } catch (err) { /* ignore */ }
+      }
+    }
     document.title = book.title + ' · books-zh';
     appEl.innerHTML = bookView(book, edition, route.editionId);
     return;
@@ -3066,7 +3211,7 @@ function onKeydown(e) {
   if (!cur) return;
   const idx = edition.chapters.indexOf(cur) + dir;
   const target = edition.chapters[idx];
-  if (target) location.hash = readHash(book.id, edition.id, target.n);
+  if (target) replaceRoute(readHash(book.id, edition.id, target.n));
 }
 
 function onClick(e) {
@@ -3294,7 +3439,9 @@ function onClick(e) {
     }
   }
   const link = e.target.closest ? e.target.closest('a') : null;
-  if (link && link.closest('#sheet-root')) closeSheet();
+  if (!link) return;
+  if (handleRouteLinkClick(e, link)) return;
+  if (link.closest('#sheet-root')) closeSheet();
 }
 
 function onSettingChange(e) {
@@ -3429,7 +3576,7 @@ document.addEventListener('touchend', function (e) {
   if (!cur) return;
   const idx = edition.chapters.indexOf(cur) + (dx < 0 ? 1 : -1);
   const target = edition.chapters[idx];
-  if (target) location.hash = readHash(book.id, edition.id, target.n);
+  if (target) replaceRoute(readHash(book.id, edition.id, target.n));
 }, { passive: true });
 document.addEventListener('touchcancel', function () { readerSwipe = null; }, { passive: true });
 
