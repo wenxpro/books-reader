@@ -4,8 +4,8 @@ import {
   loadState, saveState, getProgress, readCount, isRead, markRead, markUnread,
   recordPosition, getPosition, getLastLocation, progressKey,
   bookmarkKey, listBookmarks, addBookmark, removeBookmark, buildBackup, applyBackup,
-  listAnnotations, findAnnotation, addAnnotation, setAnnotationNote,
-  removeAnnotationGroup, annotationsInGroup,
+  listAnnotations, findAnnotation, addAnnotation, setAnnotationNote, setAnnotationColor,
+  removeAnnotationGroup, annotationsInGroup, HIGHLIGHT_COLORS, DEFAULT_HIGHLIGHT_COLOR, normalizeHighlightColor,
   DEFAULT_SETTINGS, FONT_SIZE_MIN, FONT_SIZE_MAX, LINE_HEIGHTS, TTS_RATES, TEXT_MODES,
 } from './lib/state.js';
 import { parseChapterMarkdown } from './lib/markdown.js';
@@ -13,7 +13,10 @@ import { searchContent, highlightSegments, parseSearchTerms } from './lib/search
 import { createSpeechController, buildSpeechSegments, listLocalMandarinVoices, stripSpeechAnnotations } from './lib/tts.js';
 import { nativeTtsAvailable, createNativeSpeechController } from './lib/tts-native.js';
 import { installHostBridge } from './lib/host-bridge.js';
-import { highlightAllowed, selectionBarState, HIGHLIGHT_PLAIN_TOAST } from './lib/selection-bar.js';
+import {
+  highlightAllowed, selectionBarState, HIGHLIGHT_PLAIN_TOAST,
+  HIGHLIGHT_COLOR_LABELS, HIGHLIGHT_LAST_COLOR_KEY,
+} from './lib/selection-bar.js';
 import { createSelectionMenuController } from './lib/selection-menu.js';
 
 const appEl = document.getElementById('app');
@@ -48,7 +51,7 @@ const tts = (nativeTtsAvailable() ? createNativeSpeechController(ttsOptions) : n
 const selectionMenu = createSelectionMenuController();
 
 const CHAPTER_CACHE = 'books-zh-chapters-v2';
-const READER_BUILD = '2026.12.22a';
+const READER_BUILD = '2026.12.22b';
 const REL_KIND_LABELS = {
   theme: '主题', character: '人物', plot: '情节', commentary: '解读',
   allusion: '典故', textual: '版本', reading: '读法',
@@ -81,6 +84,7 @@ let lastValidSelectionAt = 0;
 let pendingSelectionClearTimer = 0;
 let selectionBarEl = null;
 let selectionBarGuardUntil = 0; // 点选区工具条按钮的宽限期：系统收起选区时不清掉待保存选区
+let lastHighlightColor = readLastHighlightColor(); // 原生菜单「划线」与写笔记使用的默认色（记住上次用色）
 // 屏幕顶部正在读的位置：段落下标 + 在该段内的相对位置；换文字版本、横竖屏切换时用它重新定位
 let viewAnchor = { p: 0, fraction: 0 };
 const VIEW_TOP_SAFE = 72;
@@ -615,8 +619,8 @@ function decorateInnerHtml(text, eps, userHls) {
         esc(ids.join(',')) + '">' + segHtml + '</mark>';
     } else if (activeHls.length) {
       const hl = activeHls[0];
-      html += '<mark class="user-hl' + (hl.note ? ' has-note' : '') + '" role="button" tabindex="0" data-action="open-note" data-hl="' +
-        esc(hl.id) + '">' + segHtml + '</mark>';
+      html += '<mark class="user-hl' + (hl.note ? ' has-note' : '') + '" data-color="' + esc(normalizeHighlightColor(hl.color)) +
+        '" role="button" tabindex="0" data-action="open-note" data-hl="' + esc(hl.id) + '">' + segHtml + '</mark>';
     } else {
       html += segHtml;
     }
@@ -1722,6 +1726,25 @@ function clearNativeSelection() {
 
 // ---------- 选区操作条（Web / PWA / 原生菜单不可用时兜底） ----------
 
+function readLastHighlightColor() {
+  try {
+    return normalizeHighlightColor(localStorage.getItem(HIGHLIGHT_LAST_COLOR_KEY) || '');
+  } catch (err) {
+    return DEFAULT_HIGHLIGHT_COLOR;
+  }
+}
+
+function rememberHighlightColor(color) {
+  const value = normalizeHighlightColor(color);
+  lastHighlightColor = value;
+  try {
+    localStorage.setItem(HIGHLIGHT_LAST_COLOR_KEY, value);
+  } catch (err) {
+    // 隐私模式等写入失败时只保留本次会话内的默认色
+  }
+  return value;
+}
+
 function ensureSelectionBar() {
   if (selectionBarEl) return selectionBarEl;
   selectionBarEl = document.createElement('div');
@@ -1730,14 +1753,19 @@ function ensureSelectionBar() {
   selectionBarEl.setAttribute('role', 'region');
   selectionBarEl.setAttribute('aria-label', '划线操作');
   selectionBarEl.hidden = true;
+  const swatches = HIGHLIGHT_COLORS.map(function (id) {
+    const label = HIGHLIGHT_COLOR_LABELS[id] || id;
+    return '<button type="button" class="selection-swatch" data-action="selection-hl" data-color="' + id +
+      '" aria-label="' + esc(label) + '划线" title="' + esc(label) + '划线" disabled></button>';
+  }).join('');
   selectionBarEl.innerHTML =
     '<div class="selection-bar-info">' +
       '<span class="selection-bar-status" id="selection-bar-status" aria-live="polite"></span>' +
     '</div>' +
     '<div class="selection-bar-actions">' +
+      '<div class="selection-swatches" role="group" aria-label="选择划线颜色">' + swatches + '</div>' +
       '<button type="button" class="selection-btn" data-action="selection-copy" disabled>复制</button>' +
       '<button type="button" class="selection-btn" data-action="selection-note" disabled>写笔记</button>' +
-      '<button type="button" class="selection-btn selection-btn--primary" data-action="selection-hl" disabled>划线</button>' +
     '</div>';
   // 点工具条按钮时不让系统把选区收起，并给 selectionchange 一个宽限期：
   // 否则系统会在 click 之前清掉选区，待保存的 pendingSelection 就丢了。
@@ -1779,9 +1807,8 @@ function renderSelectionBar(flags, hasSelection) {
   bar.classList.toggle('is-invalid', state.kind === 'invalid');
   const status = document.getElementById('selection-bar-status');
   if (status) status.textContent = state.text;
-  ['selection-copy', 'selection-note', 'selection-hl'].forEach(function (action) {
-    const btn = bar.querySelector('[data-action="' + action + '"]');
-    if (btn) btn.disabled = !state.canAct;
+  bar.querySelectorAll('button[data-action="selection-copy"], button[data-action="selection-note"], button[data-action="selection-hl"]').forEach(function (btn) {
+    btn.disabled = !state.canAct;
   });
 }
 
@@ -2031,17 +2058,20 @@ function undoNewAnnotation(id) {
 }
 
 // 保存划线（单段或跨段）：单段一条记录；跨段按段落拆成多条，用 groupId 关联。
-function addHighlightFromSelection(sel, note) {
+// 同一组共用同一 color；旧记录 / 缺省为 amber。
+function addHighlightFromSelection(sel, note, color) {
   if (!readerCtx || !sel) return null;
   const segs = selectionSegments(sel);
   if (!segs.length) return null;
   const anchor = scrollAnchor();
   const noteValue = note || '';
+  const colorValue = rememberHighlightColor(color || lastHighlightColor);
   let saved = null;
   if (segs.length === 1) {
     const seg = segs[0];
     const existing = findAnnotationForSegment(seg);
     if (existing) {
+      // 已有划线只更新笔记，保留原颜色
       saved = setAnnotationNote(app.state, existing.id, noteValue || existing.note || '');
     } else {
       saved = addAnnotation(app.state, {
@@ -2053,6 +2083,7 @@ function addHighlightFromSelection(sel, note) {
         end: seg.end,
         exact: seg.exact,
         note: noteValue,
+        color: colorValue,
       });
     }
   } else {
@@ -2076,6 +2107,7 @@ function addHighlightFromSelection(sel, note) {
         let a = findAnnotationForSegment(seg);
         if (a) {
           a.groupId = groupId;
+          a.color = colorValue;
           if (groupNote) a.note = groupNote;
           a.updatedAt = Date.now();
         } else {
@@ -2088,6 +2120,7 @@ function addHighlightFromSelection(sel, note) {
             end: seg.end,
             exact: seg.exact,
             note: groupNote,
+            color: colorValue,
             groupId: groupId,
           });
         }
@@ -2101,9 +2134,10 @@ function addHighlightFromSelection(sel, note) {
   return saved;
 }
 
-// 保存选区为划线（原生系统菜单「划线」与底部工具条「划线」共用）：
+// 保存选区为划线（原生系统菜单「划线」与底部工具条色点共用）：
+// 原生菜单用上次用过的颜色（默认 amber）；底部工具条点哪个色点就用哪个颜色。
 // 重复区间提示可查看，新划线 toast 可撤销。
-function triggerHighlightSelection(sel) {
+function triggerHighlightSelection(sel, color) {
   if (!readerCtx || !sel) return;
   const existing = findAnnotationAtSelection(sel);
   if (existing) {
@@ -2113,9 +2147,32 @@ function triggerHighlightSelection(sel) {
     }, 5000);
     return;
   }
-  const a = addHighlightFromSelection(sel, '');
+  const a = addHighlightFromSelection(sel, '', color || lastHighlightColor);
   clearSelectionState();
   if (a) showToast('已划线 · 点此撤销', function () { undoNewAnnotation(a.id); }, 5000);
+}
+
+// 换色：整组同步，记住为下次默认色；操作面板保持打开并更新选中态 / 引用色条
+function recolorAnnotation(annotationId, color) {
+  const existing = findAnnotation(app.state, annotationId);
+  if (!existing) return;
+  const value = normalizeHighlightColor(color);
+  if (normalizeHighlightColor(existing.color) === value) return;
+  const group = groupAnnotationsFor(existing);
+  const sameChapter = !!(readerCtx && readerCtx.bookId === existing.bookId && readerCtx.editionId === existing.editionId && readerCtx.n === existing.chapter);
+  const anchor = sameChapter ? scrollAnchor() : null;
+  group.forEach(function (a) { setAnnotationColor(app.state, a.id, value); });
+  saveState(app.state);
+  rememberHighlightColor(value);
+  if (sameChapter) rerenderChapterBody(anchor);
+  const sheet = sheetRoot.querySelector('.sheet--hl-actions');
+  if (sheet) {
+    const quote = sheet.querySelector('.note-quote');
+    if (quote) quote.setAttribute('data-color', value);
+    sheet.querySelectorAll('[data-action="hl-color"]').forEach(function (btn) {
+      btn.setAttribute('aria-pressed', btn.getAttribute('data-color') === value ? 'true' : 'false');
+    });
+  }
 }
 
 function triggerNoteForSelection(sel) {
@@ -2136,7 +2193,7 @@ window.__selectionMenuAction = function (action) {
     return;
   }
   if (action === 'note') triggerNoteForSelection(sel);
-  else triggerHighlightSelection(sel);
+  else triggerHighlightSelection(sel, lastHighlightColor);
 };
 
 // 原生菜单增强是否安装成功：成功走系统菜单（保留拷贝 / 查询），失败/不支持则用底部工具条兜底
@@ -2167,11 +2224,17 @@ function openHighlightActionsSheet(annotationId) {
   const group = groupAnnotationsFor(existing);
   const quote = group.map(function (a) { return a.exact; }).join('\n');
   const note = existing.note || (group.find(function (a) { return a.note; }) || {}).note || '';
+  const color = normalizeHighlightColor(existing.color);
   const b = findBook(existing.bookId);
   const e = b ? findEdition(b, existing.editionId) : null;
   const c = e ? e.chapters.find(function (x) { return x.n === existing.chapter; }) : null;
   const locationLabel = (b ? b.title : existing.bookId) + ' · ' +
     (c ? c.label + '　' + c.name : ('第 ' + existing.chapter + ' ' + (b ? bookUnit(b) : '章')));
+  const colorDots = HIGHLIGHT_COLORS.map(function (id) {
+    return '<button type="button" class="hl-color-dot" data-action="hl-color" data-id="' + esc(existing.id) +
+      '" data-color="' + id + '" aria-label="' + esc(HIGHLIGHT_COLOR_LABELS[id]) + '" aria-pressed="' +
+      (id === color ? 'true' : 'false') + '"></button>';
+  }).join('');
   hideSelectionBar();
   showSheet('hl-actions',
     '<div class="sheet-backdrop" data-action="close-sheet"></div>' +
@@ -2183,8 +2246,12 @@ function openHighlightActionsSheet(annotationId) {
       '</div>' +
       '<p class="sheet-sub">' + esc(locationLabel) + '</p>' +
       '<div class="sheet-body">' +
-        '<blockquote class="note-quote">' + esc(quote) + '</blockquote>' +
+        '<blockquote class="note-quote" data-color="' + esc(color) + '">' + esc(quote) + '</blockquote>' +
         (note ? '<div class="hl-note-card"><span class="hl-note-label">笔记</span><p class="hl-note-preview">' + esc(note) + '</p></div>' : '') +
+        '<div class="hl-color-row">' +
+          '<span class="hl-color-label">划线颜色</span>' +
+          '<div class="hl-color-picker" role="group" aria-label="划线颜色">' + colorDots + '</div>' +
+        '</div>' +
         '<div class="hl-action-list">' +
           '<div class="hl-action-group">' +
             '<button type="button" class="hl-action-row" data-action="hl-edit-note" data-id="' + esc(existing.id) + '">' +
@@ -2207,7 +2274,7 @@ function openHighlightActionsSheet(annotationId) {
     '</section>');
 }
 
-function noteSheetHtml(quote, note, locationLabel, isExisting) {
+function noteSheetHtml(quote, note, locationLabel, isExisting, color) {
   return '<div class="sheet-backdrop" data-action="close-sheet"></div>' +
     '<section class="sheet sheet--note" role="dialog" aria-modal="true" aria-labelledby="sheet-title">' +
       '<div class="sheet-grab" aria-hidden="true"></div>' +
@@ -2217,7 +2284,7 @@ function noteSheetHtml(quote, note, locationLabel, isExisting) {
       '</div>' +
       '<p class="sheet-sub">' + esc(locationLabel) + '</p>' +
       '<div class="sheet-body">' +
-        '<blockquote class="note-quote">' + esc(quote) + '</blockquote>' +
+        '<blockquote class="note-quote" data-color="' + esc(normalizeHighlightColor(color)) + '">' + esc(quote) + '</blockquote>' +
         '<label class="note-label" for="note-text">笔记</label>' +
         '<textarea id="note-text" class="note-input" rows="4" maxlength="4000" placeholder="写点笔记（可留空，只保留划线）…" aria-label="笔记内容">' + esc(note) + '</textarea>' +
         '<div class="note-actions">' +
@@ -2234,12 +2301,14 @@ function openNoteSheet(selection, annotationId) {
   let note = '';
   let locationLabel = '';
   let existing = null;
+  let quoteColor = lastHighlightColor;
   if (annotationId) {
     existing = findAnnotation(app.state, annotationId);
     if (!existing) { showToast('没有找到这条划线'); return; }
     const group = groupAnnotationsFor(existing);
     quote = group.map(function (a) { return a.exact; }).join('\n');
     note = existing.note || (group.find(function (a) { return a.note; }) || {}).note || '';
+    quoteColor = normalizeHighlightColor(existing.color);
     const b = findBook(existing.bookId);
     const e = b ? findEdition(b, existing.editionId) : null;
     const c = e ? e.chapters.find(function (x) { return x.n === existing.chapter; }) : null;
@@ -2256,7 +2325,7 @@ function openNoteSheet(selection, annotationId) {
   }
   noteEditorState = { selection: selection || null, annotationId: annotationId || null };
   clearSelectionState();
-  showSheet('note', noteSheetHtml(quote, note, locationLabel, !!existing));
+  showSheet('note', noteSheetHtml(quote, note, locationLabel, !!existing, quoteColor));
   const ta = document.getElementById('note-text');
   if (ta) ta.focus();
   requestAnimationFrame(function () {
@@ -2288,7 +2357,7 @@ function saveNoteFromSheet() {
     }
   } else if (editor.selection) {
     createdNew = !findAnnotationAtSelection(editor.selection);
-    saved = addHighlightFromSelection(editor.selection, note);
+    saved = addHighlightFromSelection(editor.selection, note, lastHighlightColor);
   }
   if (!saved) { showToast('保存失败，请重新选择文字'); return; }
   noteEditorState = null;
@@ -2800,13 +2869,19 @@ function onClick(e) {
     if (action === 'selection-hl') {
       e.preventDefault();
       if (!pendingSelection) return;
-      triggerHighlightSelection(pendingSelection);
+      triggerHighlightSelection(pendingSelection, actionEl.getAttribute('data-color') || lastHighlightColor);
       return;
     }
     if (action === 'open-note') {
       e.preventDefault();
       const id = actionEl.getAttribute('data-hl') || '';
       if (id) openHighlightActionsSheet(id);
+      return;
+    }
+    if (action === 'hl-color') {
+      e.preventDefault();
+      const id = actionEl.getAttribute('data-id') || '';
+      if (id) recolorAnnotation(id, actionEl.getAttribute('data-color') || '');
       return;
     }
     if (action === 'hl-edit-note') {

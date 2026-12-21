@@ -3282,15 +3282,6 @@ html[data-theme] .selection-btn {
   color: var(--ink);
   font-weight: 550;
 }
-html[data-theme] .selection-btn--primary {
-  background: var(--accent);
-  color: var(--accent-ink);
-  font-weight: 600;
-}
-html[data-theme] .selection-btn--primary:active {
-  background: var(--dsh-accent-pressed);
-  opacity: 1;
-}
 
 html[data-theme] .tts-bar {
   bottom: calc(62px + var(--safe-bottom));
@@ -3601,29 +3592,92 @@ html[data-theme] .noscript {
 
 /* ---------- 全文搜索 / 笔记与划线 ---------- */
 
+/* 5 种纯视觉划线色（琥珀黄为默认；旧数据无 color 时也按 amber） */
 :root {
-  --user-hl-bg: rgba(247, 193, 66, .28);
-  --user-hl-bg-strong: rgba(247, 193, 66, .46);
-  --user-hl-line: rgba(188, 126, 22, .78);
-  --user-hl-card: rgba(247, 193, 66, .15);
-  --user-hl-card-line: rgba(188, 126, 22, .22);
+  --hl-amber: rgba(236, 190, 92, .24);
+  --hl-amber-line: rgba(186, 128, 34, .60);
+  --hl-rose: rgba(236, 143, 143, .22);
+  --hl-rose-line: rgba(190, 86, 92, .58);
+  --hl-sage: rgba(138, 190, 142, .22);
+  --hl-sage-line: rgba(66, 134, 78, .58);
+  --hl-sky: rgba(116, 170, 222, .22);
+  --hl-sky-line: rgba(54, 118, 182, .58);
+  --hl-lilac: rgba(174, 146, 216, .22);
+  --hl-lilac-line: rgba(116, 84, 174, .58);
+  --hl-dot-amber: #d9a441;
+  --hl-dot-rose: #d97e86;
+  --hl-dot-sage: #74a97d;
+  --hl-dot-sky: #6697c9;
+  --hl-dot-lilac: #967dc8;
 }
 html[data-theme="night"],
 html[data-ios-theme="dark"],
 html[data-dsh-theme="dark"] {
-  --user-hl-bg: rgba(255, 208, 92, .20);
-  --user-hl-bg-strong: rgba(255, 208, 92, .34);
-  --user-hl-line: rgba(255, 208, 92, .68);
-  --user-hl-card: rgba(255, 208, 92, .12);
-  --user-hl-card-line: rgba(255, 208, 92, .22);
+  --hl-amber: rgba(238, 198, 110, .22);
+  --hl-amber-line: rgba(244, 204, 118, .68);
+  --hl-rose: rgba(240, 152, 158, .22);
+  --hl-rose-line: rgba(248, 170, 176, .68);
+  --hl-sage: rgba(148, 204, 160, .22);
+  --hl-sage-line: rgba(162, 220, 174, .68);
+  --hl-sky: rgba(134, 186, 236, .22);
+  --hl-sky-line: rgba(154, 202, 246, .68);
+  --hl-lilac: rgba(188, 162, 232, .22);
+  --hl-lilac-line: rgba(204, 182, 246, .68);
+  --hl-dot-amber: #e3b65b;
+  --hl-dot-rose: #e48b92;
+  --hl-dot-sage: #85bc8e;
+  --hl-dot-sky: #78a8da;
+  --hl-dot-lilac: #a890d6;
 }
 
-/* 荧光笔效果：上半浅、下半深，换行处按片段分别绘制；带笔记的划线加深下沿并加一个小圆点 */
+/* 颜色映射：正文高亮、纸页引用、色点共用一套 data-color → 变量 */
+mark.user-hl,
+.note-quote,
+.selection-swatch,
+.hl-color-dot {
+  --hl-tint: var(--hl-amber);
+  --hl-line: var(--hl-amber-line);
+  --hl-dot: var(--hl-dot-amber);
+}
+mark.user-hl[data-color="rose"],
+.note-quote[data-color="rose"],
+.selection-swatch[data-color="rose"],
+.hl-color-dot[data-color="rose"] {
+  --hl-tint: var(--hl-rose);
+  --hl-line: var(--hl-rose-line);
+  --hl-dot: var(--hl-dot-rose);
+}
+mark.user-hl[data-color="sage"],
+.note-quote[data-color="sage"],
+.selection-swatch[data-color="sage"],
+.hl-color-dot[data-color="sage"] {
+  --hl-tint: var(--hl-sage);
+  --hl-line: var(--hl-sage-line);
+  --hl-dot: var(--hl-dot-sage);
+}
+mark.user-hl[data-color="sky"],
+.note-quote[data-color="sky"],
+.selection-swatch[data-color="sky"],
+.hl-color-dot[data-color="sky"] {
+  --hl-tint: var(--hl-sky);
+  --hl-line: var(--hl-sky-line);
+  --hl-dot: var(--hl-dot-sky);
+}
+mark.user-hl[data-color="lilac"],
+.note-quote[data-color="lilac"],
+.selection-swatch[data-color="lilac"],
+.hl-color-dot[data-color="lilac"] {
+  --hl-tint: var(--hl-lilac);
+  --hl-line: var(--hl-lilac-line);
+  --hl-dot: var(--hl-dot-lilac);
+}
+
+/* 纸感淡高亮：低饱和纯色半透明，不要渐变；带笔记只加细下划线（不加圆点） */
 mark.user-hl {
   margin: 0 -1px;
   padding: 1px 2px;
-  border-radius: 4px;
-  background: linear-gradient(180deg, transparent 0%, var(--user-hl-bg) 30%, var(--user-hl-bg-strong) 100%);
+  border-radius: 3px;
+  background: var(--hl-tint);
   color: inherit;
   cursor: pointer;
   box-decoration-break: clone;
@@ -3634,17 +3688,7 @@ mark.user-hl:active {
   filter: brightness(.97);
 }
 mark.user-hl.has-note {
-  box-shadow: inset 0 -1.5px 0 var(--user-hl-line);
-}
-mark.user-hl.has-note::after {
-  content: "";
-  display: inline-block;
-  width: 5px;
-  height: 5px;
-  margin-left: 4px;
-  border-radius: 50%;
-  background: var(--user-hl-line);
-  vertical-align: .12em;
+  box-shadow: inset 0 -1.5px 0 var(--hl-line);
 }
 mark.user-hl:focus-visible {
   outline: 2px solid var(--accent);
@@ -3733,7 +3777,7 @@ html.sheet-open .selection-bar {
   height: 7px;
   margin-right: 7px;
   border-radius: 50%;
-  background: var(--user-hl-line);
+  background: var(--hl-amber-line);
   vertical-align: .08em;
 }
 .selection-bar.is-invalid .selection-bar-status::before {
@@ -3746,20 +3790,52 @@ html.sheet-open .selection-bar {
 .selection-bar-actions {
   display: flex;
   align-items: center;
-  justify-content: flex-end;
-  gap: 5px;
+  gap: 4px;
+}
+.selection-swatches {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  margin-right: auto;
+}
+.selection-swatch {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 36px;
+  padding: 0;
+  border-radius: 999px;
+  background: transparent;
+  cursor: pointer;
+  transition: transform .12s ease, opacity .12s ease;
+}
+.selection-swatch::before {
+  content: "";
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--hl-dot);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .35);
+}
+.selection-swatch:not([disabled]):active {
+  transform: scale(.88);
+}
+.selection-swatch[disabled] {
+  opacity: .35;
+  cursor: default;
 }
 .selection-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-height: 40px;
-  padding: 0 14px;
+  min-height: 36px;
+  padding: 0 10px;
   border-radius: 999px;
   background: var(--surface-2);
   color: var(--ink);
   font-family: var(--font-ui);
-  font-size: 13.5px;
+  font-size: 13px;
   font-weight: 600;
   white-space: nowrap;
   cursor: pointer;
@@ -3777,15 +3853,6 @@ html.sheet-open .selection-bar {
 }
 .selection-btn[disabled]:active {
   background: var(--surface-2);
-}
-.selection-btn--primary {
-  background: var(--accent);
-  color: var(--accent-ink);
-  box-shadow: 0 2px 8px rgba(0, 0, 0, .12);
-}
-.selection-btn--primary:active {
-  background: var(--accent);
-  opacity: .82;
 }
 
 /* 搜索抽屉 */
@@ -3893,23 +3960,24 @@ html.sheet-open .selection-bar {
 mark.search-hit {
   padding: 0 1px;
   border-radius: 2px;
-  background: var(--user-hl-bg);
+  background: var(--hl-amber);
   color: inherit;
   font-weight: 600;
 }
 
 /* 笔记编辑 / 已有划线操作面板 */
+/* 纸页摘录：不要色块底，用宋体引文 + 左侧细线，线色随划线颜色 */
 .note-quote {
-  margin: 6px 0 14px;
-  padding: 13px 16px 13px 18px;
+  margin: 4px 0 14px;
+  padding: 2px 0 2px 14px;
   border: 0;
-  border-radius: 14px;
-  background: var(--user-hl-card);
-  box-shadow: inset 3px 0 0 var(--user-hl-line), inset 0 0 0 .5px var(--user-hl-card-line);
+  border-left: 2px solid var(--hl-line);
+  border-radius: 0;
+  background: transparent;
   color: var(--ink);
   font-family: var(--font-reading);
-  font-size: 15.5px;
-  line-height: 1.72;
+  font-size: 16px;
+  line-height: 1.78;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
@@ -3989,10 +4057,8 @@ mark.search-hit {
 /* 已有划线操作面板 */
 .hl-note-card {
   margin: 0 0 14px;
-  padding: 10px 14px 12px;
-  border-radius: 14px;
-  background: var(--surface-2);
-  box-shadow: inset 0 0 0 .5px var(--line);
+  padding: 0 2px 0 14px;
+  background: transparent;
 }
 .hl-note-label {
   display: block;
@@ -4008,9 +4074,57 @@ mark.search-hit {
   color: var(--ink-soft);
   font-family: var(--font-ui);
   font-size: 14px;
-  line-height: 1.65;
+  line-height: 1.7;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
+}
+.hl-color-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0 2px 16px;
+  padding: 0 2px;
+}
+.hl-color-label {
+  color: var(--ink-muted);
+  font-family: var(--font-ui);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: .04em;
+}
+.hl-color-picker {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.hl-color-dot {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border-radius: 50%;
+  background: var(--hl-dot);
+  cursor: pointer;
+  outline: 2px solid transparent;
+  outline-offset: 2px;
+  transition: transform .12s ease, outline-color .15s ease;
+}
+.hl-color-dot:active {
+  transform: scale(.9);
+}
+.hl-color-dot[aria-pressed="true"] {
+  outline-color: var(--hl-line);
+}
+.hl-color-dot[aria-pressed="true"]::after {
+  content: "";
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, .95);
+  box-shadow: 0 0 1px rgba(0, 0, 0, .25);
 }
 .hl-action-list {
   display: flex;
@@ -4064,7 +4178,6 @@ mark.search-hit {
   color: #c0392b;
 }
 
-html[data-ios-theme] .hl-note-card,
 html[data-ios-theme] .hl-action-group {
   background: var(--ios-card-bg);
   box-shadow: none;
@@ -4149,15 +4262,6 @@ html[data-ios-theme] .selection-btn {
   color: var(--ink);
   font-size: 14px;
   font-weight: 500;
-}
-html[data-ios-theme] .selection-btn--primary {
-  background: var(--ios-accent);
-  color: #ffffff;
-  font-weight: 600;
-}
-html[data-ios-theme] .selection-btn--primary:active {
-  background: var(--ios-accent-pressed);
-  opacity: 1;
 }
 html[data-ios-theme] .selection-btn[disabled] {
   opacity: .38;

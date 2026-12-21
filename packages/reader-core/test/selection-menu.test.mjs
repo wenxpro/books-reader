@@ -81,17 +81,18 @@ test('selection-menu: 原生菜单动作 / 底部工具条 / 已有划线操作�
   const app = read('app.js')
   // 原生菜单动作入口
   assert.match(app, /window\.__selectionMenuAction = function \(action\)/)
-  assert.match(app, /triggerHighlightSelection\(sel\)/)
+  assert.match(app, /triggerHighlightSelection\(sel, lastHighlightColor\)/)
   assert.match(app, /triggerNoteForSelection\(sel\)/)
-  // 底部工具条（Web / 原生不可用兜底）
+  // 底部工具条（Web / 原生不可用兜底）：5 个颜色点 + 复制 / 写笔记
   assert.match(app, /data-action="selection-copy" disabled>复制<\/button>/)
   assert.match(app, /data-action="selection-note" disabled>写笔记<\/button>/)
-  assert.match(app, /data-action="selection-hl" disabled>划线<\/button>/)
+  assert.match(app, /class="selection-swatch" data-action="selection-hl"/)
+  assert.match(app, /class="selection-swatches"/)
   const copyHandler = app.slice(app.indexOf("if (action === 'selection-copy')"), app.indexOf("if (action === 'selection-note')"))
   assert.match(copyHandler, /copyTextToClipboard\(/)
   assert.doesNotMatch(copyHandler, /clearSelectionState/)
   const hlHandler = app.slice(app.indexOf("if (action === 'selection-hl')"), app.indexOf("if (action === 'open-note')"))
-  assert.match(hlHandler, /triggerHighlightSelection\(pendingSelection\)/)
+  assert.match(hlHandler, /triggerHighlightSelection\(pendingSelection, actionEl\.getAttribute\('data-color'\)/)
   // 点已有高亮 → 操作面板（写笔记 / 复制 / 删除）
   assert.match(app, /function openHighlightActionsSheet\(annotationId\)/)
   assert.match(app, /data-action="hl-edit-note"/)
@@ -100,7 +101,7 @@ test('selection-menu: 原生菜单动作 / 底部工具条 / 已有划线操作�
   const openNoteHandler = app.slice(app.indexOf("if (action === 'open-note')"), app.indexOf("if (action === 'hl-edit-note')"))
   assert.match(openNoteHandler, /openHighlightActionsSheet\(id\)/)
   // 划线保存后可撤销；重复区间点此查看（打开已有划线操作面板）
-  const trigger = app.slice(app.indexOf('function triggerHighlightSelection(sel)'), app.indexOf('function triggerNoteForSelection(sel)'))
+  const trigger = app.slice(app.indexOf('function triggerHighlightSelection(sel, color)'), app.indexOf('function triggerNoteForSelection(sel)'))
   assert.match(trigger, /已划线 · 点此撤销/)
   assert.match(trigger, /undoNewAnnotation\(a\.id\)/)
   assert.match(trigger, /这段文字已经划线 · 点此查看/)
@@ -113,6 +114,14 @@ test('selection-menu: 原生菜单动作 / 底部工具条 / 已有划线操作�
   assert.match(save, /groupAnnotationsFor\(existing\)\.forEach/)
   const remove = app.slice(app.indexOf('function removeAnnotationAndRefresh('), app.indexOf('function bookmarkParagraphs('))
   assert.match(remove, /removeAnnotationGroup\(app\.state, id\)/)
+  // 换色：操作面板色点 + 整组同步 + 记住上次颜色
+  assert.match(app, /function recolorAnnotation\(annotationId, color\)/)
+  assert.match(app, /data-action="hl-color"/)
+  assert.match(app, /class="hl-color-dot"/)
+  assert.match(app, /setAnnotationColor\(app\.state, a\.id, value\)/)
+  assert.match(app, /rememberHighlightColor\(value\)/)
+  assert.match(app, /HIGHLIGHT_LAST_COLOR_KEY/)
+  assert.match(app, /data-color="' \+ esc\(normalizeHighlightColor\(hl\.color\)\)/)
   // 原生选区菜单设置行已移除，页面不再有划线模式入口
   assert.doesNotMatch(app, /set-selection-menu|selection-menu-status|selectionMenu\.setActive|selectionMenu\.setEnabled/)
 })

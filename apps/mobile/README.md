@@ -39,7 +39,7 @@ apps/mobile/
 iPadOS 16+ 的选区菜单（拷贝 / 查询 / 翻译 / 分享）由 WKWebView 的 `UIEditMenuInteraction` 弹出，网页端 `preventDefault(contextmenu)` 无法稳定增删系统菜单项。App 通过 `SelectionMenu` Capacitor 插件（`SelectionMenuPlugin.swift` + 网页端 `packages/reader-core/lib/selection-menu.js`）在系统选区菜单里：
 
 - 保留系统的拷贝 / 查询 / 翻译 / 分享等全部菜单项，并在前面加入「划线」「写笔记」两个 `UIAction`；
-- 点按后通过 `window.__selectionMenuAction('highlight' | 'note')` 回调网页端，用当前选区快照完成划线 / 写笔记；
+- 点按后通过 `window.__selectionMenuAction('highlight' | 'note')` 回调网页端，用当前选区快照完成划线 / 写笔记；「划线」使用上次用过的颜色（默认琥珀黄），在点已有高亮的操作面板里可换 5 色；
 - 输入框 / 文本域保持系统原生粘贴、全选菜单，不插入自定义项；
 - 白话模式由网页端调用 `setActionsEnabled(false)`，不显示划线动作；
 - 不再屏蔽或替换系统菜单，也没有划线模式、顶栏划线入口或设置开关。

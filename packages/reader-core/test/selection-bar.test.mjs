@@ -6,7 +6,9 @@ import { fileURLToPath } from 'node:url'
 
 import {
   highlightAllowed, selectionBarState, SELECTION_HINT_INVALID, SELECTION_QUOTE_MAX, HIGHLIGHT_PLAIN_TOAST,
+  HIGHLIGHT_COLOR_LABELS, HIGHLIGHT_LAST_COLOR_KEY, highlightColorLabel,
 } from '../lib/selection-bar.js'
+import { HIGHLIGHT_COLORS, normalizeHighlightColor } from '../lib/state.js'
 
 const HERE = path.dirname(fileURLToPath(import.meta.url))
 const CORE = path.resolve(HERE, '..')
@@ -69,4 +71,32 @@ test('selection-bar: 已移除划线模式与点句划线，改为普通选区 +
   // 原生数组 / Service Worker 预缓存
   assert.match(read('sw.js'), /'\.\/lib\/selection-bar\.js'/)
   assert.doesNotMatch(read('sw.js'), /mark-mode\.js/)
+})
+
+test('selection-bar: 5 色纯视觉划线色与默认色', () => {
+  assert.deepEqual(HIGHLIGHT_COLORS, ['amber', 'rose', 'sage', 'sky', 'lilac'])
+  assert.deepEqual(Object.keys(HIGHLIGHT_COLOR_LABELS), HIGHLIGHT_COLORS)
+  assert.equal(highlightColorLabel('amber'), '琥珀黄')
+  assert.equal(highlightColorLabel('rose'), '珊瑚粉')
+  assert.equal(highlightColorLabel('sage'), '鼠尾草绿')
+  assert.equal(highlightColorLabel('sky'), '雾蓝')
+  assert.equal(highlightColorLabel('lilac'), '藕紫')
+  assert.equal(highlightColorLabel('bad'), '琥珀黄')
+  assert.equal(normalizeHighlightColor('lilac'), 'lilac')
+  assert.equal(HIGHLIGHT_LAST_COLOR_KEY, 'books-zh:highlight-color')
+  const css = read('style.css')
+  // 纸感淡高亮：纯色半透明，不再使用渐变；带笔记只加细下划线，不加圆点
+  assert.match(css, /mark\.user-hl \{[^}]*background: var\(--hl-tint\);/)
+  assert.doesNotMatch(css, /mark\.user-hl \{[^}]*linear-gradient/)
+  assert.doesNotMatch(css, /mark\.user-hl\.has-note::after/)
+  // 5 色映射与纸页摘录（无底色卡片，左侧细线随划线色）
+  for (const id of ['rose', 'sage', 'sky', 'lilac']) {
+    assert.match(css, new RegExp('mark\\.user-hl\\[data-color="' + id + '"\\]'))
+  }
+  assert.match(css, /mark\.user-hl\.has-note \{[^}]*box-shadow: inset 0 -1\.5px 0 var\(--hl-line\);/)
+  const quote = css.slice(css.indexOf('.note-quote {'), css.indexOf('.note-label {'))
+  assert.match(quote, /background: transparent;/)
+  assert.match(quote, /border-left: 2px solid var\(--hl-line\);/)
+  assert.match(css, /\.hl-color-dot\s*\{/)
+  assert.match(css, /\.selection-swatch\s*\{/)
 })

@@ -7,8 +7,8 @@ import {
   readCount, isRead, getPosition, getLastLocation, progressKey, getProgress,
   bookmarkKey, listBookmarks, addBookmark, removeBookmark,
   buildBackup, parseBackup, applyBackup, BACKUP_FORMAT, BACKUP_VERSION,
-  listAnnotations, findAnnotation, addAnnotation, setAnnotationNote, removeAnnotation,
-  annotationsInGroup, removeAnnotationGroup,
+  listAnnotations, findAnnotation, addAnnotation, setAnnotationNote, setAnnotationColor, removeAnnotation,
+  annotationsInGroup, removeAnnotationGroup, HIGHLIGHT_COLORS, DEFAULT_HIGHLIGHT_COLOR, normalizeHighlightColor,
   DEFAULT_SETTINGS, FONT_SIZE_MIN, FONT_SIZE_MAX, TTS_RATES, TEXT_MODES,
 } from '../lib/state.js'
 
@@ -233,4 +233,39 @@ test('state: 跨段划线按段落拆条并用 groupId 关联，整组删除与�
   assert.deepEqual(s.annotations.map((x) => x.id), ['s1'])
   assert.equal(removeAnnotationGroup(s, 's1'), 1)
   assert.equal(removeAnnotationGroup(s, 'missing'), 0)
+})
+
+test('state: 划线颜色 color 默认 amber、白名单归一化、换色与备份兼容', () => {
+  assert.deepEqual(HIGHLIGHT_COLORS, ['amber', 'rose', 'sage', 'sky', 'lilac'])
+  assert.equal(DEFAULT_HIGHLIGHT_COLOR, 'amber')
+  assert.equal(normalizeHighlightColor('sky'), 'sky')
+  assert.equal(normalizeHighlightColor('neon'), 'amber')
+  assert.equal(normalizeHighlightColor(undefined), 'amber')
+
+  const s = emptyState()
+  const legacyShape = addAnnotation(s, { id: 'c1', bookId: 'b', editionId: 'e', chapter: 1, paragraph: 0, start: 0, end: 2, exact: '旧划', createdAt: 1 })
+  assert.equal(legacyShape.color, 'amber', '未指定颜色默认 amber')
+  const rose = addAnnotation(s, { id: 'c2', bookId: 'b', editionId: 'e', chapter: 1, paragraph: 1, start: 0, end: 2, exact: '粉划', color: 'rose', createdAt: 2 })
+  assert.equal(rose.color, 'rose')
+  const bad = addAnnotation(s, { id: 'c3', bookId: 'b', editionId: 'e', chapter: 1, paragraph: 2, start: 0, end: 2, exact: '坏色', color: 'neon', createdAt: 3 })
+  assert.equal(bad.color, 'amber', '未知颜色回退 amber')
+
+  // 换色
+  assert.equal(setAnnotationColor(s, 'c2', 'sky').color, 'sky')
+  assert.equal(findAnnotation(s, 'c2').updatedAt >= 2, true)
+  assert.equal(setAnnotationColor(s, 'c2', 'neon').color, 'amber')
+  setAnnotationColor(s, 'c2', 'lilac')
+  assert.equal(setAnnotationColor(s, 'missing', 'rose'), null)
+
+  // 旧本机状态 / 备份里没有 color 的记录按 amber 处理；备份保留 color
+  const loaded = normalizeState({ settings: {}, progress: {}, annotations: [
+    { id: 'old', bookId: 'b', editionId: 'e', chapter: 1, paragraph: 0, start: 0, end: 2, exact: '旧数据' },
+  ] })
+  assert.equal(loaded.annotations[0].color, 'amber')
+  const backup = buildBackup(s, 10)
+  assert.equal(backup.annotations.find((x) => x.id === 'c2').color, 'lilac')
+  const parsed = parseBackup(JSON.stringify(backup))
+  assert.equal(parsed.annotations.find((x) => x.id === 'c2').color, 'lilac')
+  const v1Like = parseBackup(JSON.stringify({ format: BACKUP_FORMAT, version: 1, progress: {}, last: null, bookmarks: [] }))
+  assert.deepEqual(v1Like.annotations, [])
 })

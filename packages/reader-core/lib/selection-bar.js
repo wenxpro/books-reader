@@ -1,7 +1,20 @@
 // 选区划线：纯状态逻辑（不依赖 DOM），供 app.js 与单测共用。
 // 正文渲染与选区映射仍由 app.js 用原生 DOM 完成（原生系统选区 + 菜单 / 底部工具条）。
+import { DEFAULT_HIGHLIGHT_COLOR, HIGHLIGHT_COLORS } from './state.js';
 
 export const HIGHLIGHT_PLAIN_TOAST = '白话模式不支持划线，请先切换到原文或对照';
+// 5 种纯视觉划线色（不赋予语义分类）；旧记录 / 缺省为 amber
+export const HIGHLIGHT_COLOR_LABELS = Object.freeze({
+  amber: '琥珀黄',
+  rose: '珊瑚粉',
+  sage: '鼠尾草绿',
+  sky: '雾蓝',
+  lilac: '藕紫',
+});
+export const HIGHLIGHT_LAST_COLOR_KEY = 'books-zh:highlight-color';
+export function highlightColorLabel(color) {
+  return HIGHLIGHT_COLORS.includes(color) ? HIGHLIGHT_COLOR_LABELS[color] : HIGHLIGHT_COLOR_LABELS[DEFAULT_HIGHLIGHT_COLOR];
+}
 export const SELECTION_HINT_INVALID = '请在原文段落内选择文字';
 export const SELECTION_QUOTE_MAX = 60;
 

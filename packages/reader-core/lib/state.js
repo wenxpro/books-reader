@@ -6,7 +6,8 @@
 //   last: { bookId, editionId, chapter } | null,
 //   offline: { "<bookId>:<editionId>": timestamp },
 //   bookmarks: [{ bookId, editionId, chapter, paragraph, text, createdAt }],
-//   annotations: [{ id, bookId, editionId, chapter, paragraph, start, end, exact, note, createdAt, updatedAt, groupId? }]
+//   annotations: [{ id, bookId, editionId, chapter, paragraph, start, end, exact, note, color, createdAt, updatedAt, groupId? }]
+//     color：划线颜色分类（amber / rose / sage / sky / lilac，旧记录缺省按 amber）
 //     groupId 可选：跨段划线按段落拆成多条时用于关联整组（旧记录没有该字段）
 // }
 
@@ -23,6 +24,12 @@ export const DEFAULT_SETTINGS = Object.freeze({
   ttsVoice: '',
   textMode: 'original',
 });
+
+export const HIGHLIGHT_COLORS = ['amber', 'rose', 'sage', 'sky', 'lilac'];
+export const DEFAULT_HIGHLIGHT_COLOR = 'amber';
+export function normalizeHighlightColor(value) {
+  return HIGHLIGHT_COLORS.includes(value) ? value : DEFAULT_HIGHLIGHT_COLOR;
+}
 
 export const FONT_SIZE_MIN = 15;
 export const FONT_SIZE_MAX = 26;
@@ -113,9 +120,11 @@ function normalizeAnnotation(raw) {
   if (!Number.isInteger(start) || !Number.isInteger(end) || start < 0 || end <= start) return null;
   if (!exact.trim()) return null;
   const note = typeof raw.note === 'string' ? raw.note.trim().slice(0, 4000) : '';
+  // 划线颜色分类：旧记录 / 缺省 / 未知值统一按 amber
+  const color = normalizeHighlightColor(raw.color);
   // 跨段划线按段落拆成多条记录，用同一个可选 groupId 关联；旧记录没有该字段，保持原样。
   const groupId = typeof raw.groupId === 'string' ? raw.groupId.trim().slice(0, 80) : '';
-  const out = { id, bookId, editionId, chapter, paragraph, start, end, exact, note, createdAt, updatedAt };
+  const out = { id, bookId, editionId, chapter, paragraph, start, end, exact, note, color, createdAt, updatedAt };
   if (groupId) out.groupId = groupId;
   return out;
 }
@@ -329,6 +338,7 @@ export function addAnnotation(state, data) {
     end: src.end,
     exact: src.exact,
     note: src.note,
+    color: src.color,
     groupId: src.groupId,
     createdAt: now,
     updatedAt: now,
@@ -344,6 +354,14 @@ export function setAnnotationNote(state, id, note) {
   const a = findAnnotation(state, id);
   if (!a) return null;
   a.note = typeof note === 'string' ? note.trim().slice(0, 4000) : '';
+  a.updatedAt = Date.now();
+  return a;
+}
+
+export function setAnnotationColor(state, id, color) {
+  const a = findAnnotation(state, id);
+  if (!a) return null;
+  a.color = normalizeHighlightColor(color);
   a.updatedAt = Date.now();
   return a;
 }
