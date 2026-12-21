@@ -48,7 +48,7 @@ const tts = (nativeTtsAvailable() ? createNativeSpeechController(ttsOptions) : n
 const selectionMenu = createSelectionMenuController();
 
 const CHAPTER_CACHE = 'books-zh-chapters-v2';
-const READER_BUILD = '2026.12.20e';
+const READER_BUILD = '2026.12.22a';
 const REL_KIND_LABELS = {
   theme: '主题', character: '人物', plot: '情节', commentary: '解读',
   allusion: '典故', textual: '版本', reading: '读法',
@@ -102,6 +102,9 @@ const ICONS = {
   download: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11m0 0 4-4m-4 4-4-4M5 20h14"/></svg>',
   bookmark: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6.5 4.5h11a1 1 0 0 1 1 1v14l-6.5-4.2-6.5 4.2v-14a1 1 0 0 1 1-1z"/></svg>',
   search: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="6.4"/><path d="m16 16 4.6 4.6"/></svg>',
+  edit: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 19.5h4L19 9a2.12 2.12 0 0 0-3-3L5.5 16.5l-1 3z"/><path d="m14.5 7.5 3 3"/></svg>',
+  copy: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="10.5" height="10.5" rx="2.2"/><path d="M5.5 15V6.5a2 2 0 0 1 2-2H16"/></svg>',
+  trash: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 7h14"/><path d="M10 11v6M14 11v6"/><path d="m7 7 1 11.4a1.2 1.2 0 0 0 1.2 1.1h5.6a1.2 1.2 0 0 0 1.2-1.1L17 7"/><path d="M9.5 7V5.2A1.2 1.2 0 0 1 10.7 4h2.6a1.2 1.2 0 0 1 1.2 1.2V7"/></svg>',
   headphones: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 14v-2a7.5 7.5 0 0 1 15 0v2"/><rect x="3.2" y="13.2" width="4.2" height="7" rx="1.6"/><rect x="16.6" y="13.2" width="4.2" height="7" rx="1.6"/></svg>',
   play: '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.2v13.6a.6.6 0 0 0 .9.5l11-6.8a.6.6 0 0 0 0-1l-11-6.8a.6.6 0 0 0-.9.5z"/></svg>',
   pause: '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6.5" y="5" width="3.6" height="14" rx="1.2"/><rect x="13.9" y="5" width="3.6" height="14" rx="1.2"/></svg>',
@@ -2181,11 +2184,24 @@ function openHighlightActionsSheet(annotationId) {
       '<p class="sheet-sub">' + esc(locationLabel) + '</p>' +
       '<div class="sheet-body">' +
         '<blockquote class="note-quote">' + esc(quote) + '</blockquote>' +
-        (note ? '<p class="hl-note-preview">' + esc(note) + '</p>' : '') +
+        (note ? '<div class="hl-note-card"><span class="hl-note-label">笔记</span><p class="hl-note-preview">' + esc(note) + '</p></div>' : '') +
         '<div class="hl-action-list">' +
-          '<button type="button" class="hl-action-btn hl-action-btn--primary" data-action="hl-edit-note" data-id="' + esc(existing.id) + '">' + (note ? '编辑笔记' : '写笔记') + '</button>' +
-          '<button type="button" class="hl-action-btn" data-action="hl-copy" data-id="' + esc(existing.id) + '">复制</button>' +
-          '<button type="button" class="hl-action-btn hl-action-btn--danger" data-action="hl-delete" data-id="' + esc(existing.id) + '">删除划线</button>' +
+          '<div class="hl-action-group">' +
+            '<button type="button" class="hl-action-row" data-action="hl-edit-note" data-id="' + esc(existing.id) + '">' +
+              '<span class="hl-action-ico">' + icon('edit') + '</span>' +
+              '<span class="hl-action-text">' + (note ? '编辑笔记' : '写笔记') + '</span>' +
+            '</button>' +
+            '<button type="button" class="hl-action-row" data-action="hl-copy" data-id="' + esc(existing.id) + '">' +
+              '<span class="hl-action-ico">' + icon('copy') + '</span>' +
+              '<span class="hl-action-text">复制</span>' +
+            '</button>' +
+          '</div>' +
+          '<div class="hl-action-group">' +
+            '<button type="button" class="hl-action-row hl-action-row--danger" data-action="hl-delete" data-id="' + esc(existing.id) + '">' +
+              '<span class="hl-action-ico">' + icon('trash') + '</span>' +
+              '<span class="hl-action-text">删除划线</span>' +
+            '</button>' +
+          '</div>' +
         '</div>' +
       '</div>' +
     '</section>');
@@ -2202,10 +2218,11 @@ function noteSheetHtml(quote, note, locationLabel, isExisting) {
       '<p class="sheet-sub">' + esc(locationLabel) + '</p>' +
       '<div class="sheet-body">' +
         '<blockquote class="note-quote">' + esc(quote) + '</blockquote>' +
+        '<label class="note-label" for="note-text">笔记</label>' +
         '<textarea id="note-text" class="note-input" rows="4" maxlength="4000" placeholder="写点笔记（可留空，只保留划线）…" aria-label="笔记内容">' + esc(note) + '</textarea>' +
         '<div class="note-actions">' +
+          (isExisting ? '<button type="button" class="note-delete-btn" data-action="delete-note">删除这条划线</button>' : '') +
           '<button type="button" class="primary-cta note-save-btn" data-action="save-note">保存</button>' +
-          (isExisting ? '<button type="button" class="ghost-btn note-delete-btn" data-action="delete-note">删除这条划线</button>' : '') +
         '</div>' +
         '<p class="note-hint">笔记和划线只保存在本机，可通过「备份与恢复」导出 / 导入。</p>' +
       '</div>' +
