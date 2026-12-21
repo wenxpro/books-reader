@@ -14,7 +14,7 @@ apps/mobile/
 │   ├── SceneDelegate.swift        UIScene 生命周期代理（iOS 26 SDK 起要求接入 UIScene）
 │   ├── MainViewController.swift   CAPBridgeViewController 子类，注册 NativeTtsPlugin
 │   ├── NativeTtsPlugin.swift      AVSpeechSynthesizer 原生朗读队列
-│   ├── SelectionMenuPlugin.swift  划线模式内屏蔽系统选区菜单（保留选区手柄）
+│   ├── SelectionMenuPlugin.swift  系统选区菜单增加「划线 / 写笔记」（保留系统拷贝/查询）
 │   ├── Info.plist                 UIBackgroundModes = audio + UIApplicationSceneManifest
 │   └── Base.lproj/Main.storyboard 根控制器指向 MainViewController
 └── android/app/src/main/java/com/bookszh/reader/
@@ -34,17 +34,19 @@ apps/mobile/
 
 网页 / PWA 环境不加载 Capacitor 原生桥时，仍走原来的 Web Speech API（`packages/reader-core/lib/tts.js`），并保留 v19 的「Screen Wake Lock 屏幕常亮」方案。
 
-## 划线模式的系统选区菜单
+## 正文选区的系统菜单增强
 
-iPadOS 16+ 的选区菜单（拷贝 / 查询 / 翻译 / 分享）由 WKWebView 的 `UIEditMenuInteraction` 弹出，网页端 `preventDefault(contextmenu)` 无法稳定关闭。App 通过 `SelectionMenu` Capacitor 插件（`SelectionMenuPlugin.swift` + 网页端 `packages/reader-core/lib/selection-menu.js`）在划线模式内：
+iPadOS 16+ 的选区菜单（拷贝 / 查询 / 翻译 / 分享）由 WKWebView 的 `UIEditMenuInteraction` 弹出，网页端 `preventDefault(contextmenu)` 无法稳定增删系统菜单项。App 通过 `SelectionMenu` Capacitor 插件（`SelectionMenuPlugin.swift` + 网页端 `packages/reader-core/lib/selection-menu.js`）在系统选区菜单里：
 
-- 屏蔽普通正文的系统编辑菜单，只保留系统选区与拖动手柄，选区仍交给系统管理；
-- 保持输入框 / 文本域的粘贴、全选菜单不变；
-- 退出划线模式立即恢复原生菜单；普通阅读完全不受影响。
+- 保留系统的拷贝 / 查询 / 翻译 / 分享等全部菜单项，并在前面加入「划线」「写笔记」两个 `UIAction`；
+- 点按后通过 `window.__selectionMenuAction('highlight' | 'note')` 回调网页端，用当前选区快照完成划线 / 写笔记；
+- 输入框 / 文本域保持系统原生粘贴、全选菜单，不插入自定义项；
+- 白话模式由网页端调用 `setActionsEnabled(false)`，不显示划线动作；
+- 不再屏蔽或替换系统菜单，也没有划线模式、顶栏划线入口或设置开关。
 
-设置页（仅原生 App、且插件可用时）提供「划线系统菜单：屏蔽 / 保留」开关，偏好存在 localStorage `books-zh:selection-menu`（不写入阅读状态、不随备份导入导出）；选「保留」后即使插件可用也不再屏蔽，便于 iOS 升级导致拦截异常时手动回退。设置页同时显示原生自检结果（插件 `getStatus` 返回安装与各入口替换是否成功）；旧版 App 没有 `getStatus` 时显示「状态未知」。插件实现上用 `class_replaceMethod` 只替换 `WKContentView` 自身方法，不会误改继承自 `UIResponder` 的实现；`presentEditMenu(with:)` 仍只在划线模式且非可编辑内容时拦截。
+插件替换 `WKContentView.editMenuInteraction(_:menuForConfiguration:suggestedActions:)`，用 `class_replaceMethod` 只作用于 `WKContentView` 自身，不误改 `UIResponder` 基类；`getStatus` 返回 `installed / actionsEnabled / error`。网页端启动时查询 `hasNativeMenu()`：为 true 时走系统菜单，为 false（旧系统、方法未找到、旧版插件）时自动回退底部的正文选区工具条。
 
-独立 Web / PWA 没有这层原生能力，系统菜单照常出现（划线模式条仍可与系统菜单一起使用）。Android 原生壳暂未接入该插件。
+独立 Web / PWA / Android 原生壳没有这层原生菜单能力（Android 暂未接入插件），正文选区后显示底部固定工具条（复制 / 写笔记 / 划线）；点已有高亮弹出操作面板（写笔记 / 复制 / 删除划线）。详情见 `docs/reader-next.md` §1 与 `packages/reader-core/lib/selection-bar.js`。
 
 ## 构建前置
 

@@ -279,11 +279,9 @@ try {
   assert.equal(reading.xrefs, 2, '卷首应渲染 2 处跨书关联标记')
   ok('卷首阅读页', `顶栏 ${reading.topBg} · xref ${reading.xrefs} · 正文 ${reading.textLen} 字`)
 
-  // ---------- 2a. 划线 / 笔记与备份入口 ----------
+  // ---------- 2a. 选区划线 / 笔记 ----------
   const beforeAnnotations = await readerValue(`(d, w) => { const s = JSON.parse(w.localStorage.getItem('books-zh:reader:v1') || '{}'); return Array.isArray(s.annotations) ? s.annotations.length : 0; }`)
   await waitReader('可划线段落', `(d) => { const p = d.querySelector('.chapter-body p[data-p="4"]'); return !!p && p.textContent.includes('中京'); }`)
-  await readerValue(`(d) => { d.querySelector('#mark-top-btn').click(); }`)
-  await waitReader('进入划线模式', `(d) => d.body.classList.contains('mark-mode') && !!d.querySelector('#mark-bar:not([hidden])')`)
   await readerValue(`(d) => {
     const p = d.querySelector('.chapter-body p[data-p="4"]');
     const walker = d.createTreeWalker(p, d.defaultView.NodeFilter.SHOW_TEXT);
@@ -299,10 +297,8 @@ try {
     return false;
   }`)
   await sleep(350)
-  await readerValue(`(d) => { const bar = d.querySelector('#mark-bar'); if (!bar || bar.hidden) throw new Error('mark bar not shown'); const btn = bar.querySelector('[data-action="hl-only"]'); if (btn.disabled) throw new Error('hl-only disabled'); btn.click(); }`)
+  await readerValue(`(d) => { const bar = d.getElementById('selection-bar'); if (!bar || bar.hidden) throw new Error('selection bar not shown'); const btn = bar.querySelector('[data-action="selection-hl"]'); if (btn.disabled) throw new Error('selection-hl disabled'); btn.click(); }`)
   await waitReader('划线渲染', `(d) => { const m = d.querySelector('.chapter-body p[data-p="4"] mark.user-hl'); return !!m && m.textContent === '中京'; }`)
-  await readerValue(`(d) => { d.querySelector('#mark-top-btn').click(); }`)
-  await waitReader('再次进入划线模式', `(d) => d.body.classList.contains('mark-mode') && !!d.querySelector('#mark-bar:not([hidden])')`)
   await readerValue(`(d) => {
     const p = d.querySelector('.chapter-body p[data-p="5"]');
     const walker = d.createTreeWalker(p, d.defaultView.NodeFilter.SHOW_TEXT);
@@ -318,8 +314,8 @@ try {
     return false;
   }`)
   await sleep(350)
-  await readerValue(`(d) => { const bar = d.querySelector('#mark-bar'); if (!bar || bar.hidden) throw new Error('mark bar not shown'); const btn = bar.querySelector('[data-action="hl-note"]'); if (btn.disabled) throw new Error('hl-note disabled'); btn.click(); }`)
-  await waitReader('笔记编辑面板', `(d) => !!d.getElementById('note-text')`)
+  await readerValue(`(d) => { const bar = d.getElementById('selection-bar'); if (!bar || bar.hidden) throw new Error('selection bar not shown'); const btn = bar.querySelector('[data-action="selection-note"]'); if (btn.disabled) throw new Error('selection-note disabled'); btn.click(); }`)
+  await waitReader('笔记编辑面板', `(d) => d.getElementById('sheet-title')?.textContent === '写笔记' && !!d.getElementById('note-text')`)
   await readerValue(`(d) => { const ta = d.getElementById('note-text'); ta.value = 'E2E 笔记'; }`)
   await readerValue(`(d) => { d.querySelector('.note-save-btn').click(); }`)
   await waitReader('笔记保存并渲染', `(d) => { const m = d.querySelector('.chapter-body p[data-p="5"] mark.user-hl.has-note'); return !!m && m.textContent === '着意于闺中' && d.getElementById('sheet-root').hidden; }`)
@@ -327,6 +323,8 @@ try {
   assert.equal(annotationState.count, beforeAnnotations + 2, '应新增 2 条划线/笔记')
   assert.ok(annotationState.notes.includes('E2E 笔记'))
   await readerValue(`(d) => { const m = d.querySelector('.chapter-body p[data-p="5"] mark.user-hl.has-note'); if (!m) throw new Error('no note highlight'); m.click(); }`)
+  await waitReader('已划线操作面板', `(d) => d.getElementById('sheet-title')?.textContent === '划线' && !!d.querySelector('#sheet-root [data-action="hl-edit-note"]')`)
+  await readerValue(`(d) => { d.querySelector('#sheet-root [data-action="hl-edit-note"]').click(); }`)
   const noteSheet = await waitReader('已有笔记面板', `(d) => { const q = d.querySelector('#sheet-root .note-quote'); const ta = d.getElementById('note-text'); return q && ta ? { quote: q.innerText, note: ta.value } : null; }`)
   assert.equal(noteSheet.quote, '着意于闺中')
   assert.equal(noteSheet.note, 'E2E 笔记')

@@ -2,77 +2,78 @@ import UIKit
 import WebKit
 import Capacitor
 
-// 划线模式内屏蔽系统选区菜单（拷贝 / 查询 / 翻译 / 分享），保留系统选区与拖动手柄。
+// 正文选区原生菜单增强：在系统选区菜单（拷贝 / 查询 / 翻译 / 分享）前加入「划线」「写笔记」。
 //
-// iPadOS 16+ 的选区菜单由 WKContentView 上的 UIEditMenuInteraction 弹出，网页端
-// preventDefault(contextmenu) 无法稳定关闭（WebKit bug 244149 等），所以在原生壳里
-// 直接接管三个入口：
-//   * WKContentView.editMenuInteraction(_:menuForConfiguration:suggestedActions:)
-//     —— iOS 16+ 实际弹菜单的委托方法，返回空 UIMenu 即不显示；
-//   * UIEditMenuInteraction.presentEditMenu(with:) —— 呈现时兜底；
-//   * WKContentView.canPerformAction(_:withSender:) —— iOS 15 及更早的 UIMenuController 路径。
-// 输入框 / 文本域等可编辑内容始终保留原生菜单（粘贴、全选）。
-// 只在 App 的划线模式内生效；独立 Web / PWA 没有这层能力，保持系统菜单不动。
-// 所有替换都通过 class_replaceMethod 加在 WKContentView 自身上，避免误改继承来的
-// UIResponder 实现；getStatus 把安装结果回报给网页端设置页做自检。
+// iPadOS 16+ 的选区菜单由 WKContentView 上的 UIEditMenuInteraction 弹出；通过替换
+// WKContentView.editMenuInteraction(_:menuForConfiguration:suggestedActions:) 拿到系统
+// 建议菜单，在保留全部系统项的基础上插入两个自定义 UIAction，再把动作通过
+// window.__selectionMenuAction('highlight' | 'note') 交给网页端完成划线 / 写笔记。
+// 输入框 / 文本域等可编辑内容不插入自定义项（保留系统粘贴 / 全选菜单）。
+// 若入口替换失败（旧系统等），getStatus 返回 installed=false，网页端自动改用底部选区操作条。
 enum SelectionMenuSuppressor {
-    // 由 SelectionMenu 插件从网页端切换；仅在划线模式下为 true。
-    static var isActive = false
+    static let jsBridge = "__selectionMenuAction"
+    private static weak var attachedWebView: WKWebView?
     private static var installedEditMenu = false
-    private static var installedPresentEditMenu = false
-    private static var installedCanPerformAction = false
     private static var installError = ""
+    private static var actionsEnabled = true
 
-    // 可重复调用：每个入口只替换一次；上次没找到（系统版本差异等）时下次进入划线模式再试。
+    static func attach(webView: WKWebView?) {
+        attachedWebView = webView
+    }
+
+    // 可重复调用：入口只替换一次；上次没找到（系统版本差异等）时下次查询再试。
     static func installIfNeeded() {
-        if effectiveInstalled { return }
+        if installedEditMenu { return }
         guard let contentViewClass = NSClassFromString("WKContentView") else {
             installError = "找不到 WKContentView"
             return
         }
-        if !installedCanPerformAction {
-            installedCanPerformAction = installCanPerformAction(on: contentViewClass)
-        }
         if #available(iOS 16.0, *) {
-            if !installedEditMenu { installedEditMenu = installEditMenu(on: contentViewClass) }
-            if !installedPresentEditMenu { installedPresentEditMenu = installPresentEditMenu() }
+            installedEditMenu = installEditMenu(on: contentViewClass)
+        } else {
+            installError = "需要 iOS 16 及以上"
         }
-        if effectiveInstalled {
+        if installedEditMenu {
             installError = ""
         } else if installError.isEmpty {
             installError = "系统选区菜单方法未找到"
         }
     }
 
-    // 对应系统版本实际走的那条路径是否已替换成功
-    private static var effectiveInstalled: Bool {
-        if #available(iOS 16.0, *) {
-            return installedEditMenu || installedPresentEditMenu
-        }
-        return installedCanPerformAction
+    static func status() -> [String: Any] {
+        installIfNeeded()
+        NSLog("[SelectionMenu] status installed=%d actionsEnabled=%d error=%@", installedEditMenu ? 1 : 0, actionsEnabled ? 1 : 0, installError as NSString)
+        var payload: [String: Any] = [
+            "installed": installedEditMenu,
+            "actionsEnabled": actionsEnabled,
+        ]
+        if !installError.isEmpty { payload["error"] = installError }
+        return payload
     }
 
-    static func status() -> [String: Any] {
-        var payload: [String: Any] = [
-            "installed": effectiveInstalled,
-            "canPerformAction": installedCanPerformAction,
-            "editMenu": installedEditMenu,
-            "presentEditMenu": installedPresentEditMenu,
-            "active": isActive,
-        ]
-        if !installError.isEmpty {
-            payload["error"] = installError
-        }
-        return payload
+    static func setActionsEnabled(_ enabled: Bool) {
+        actionsEnabled = enabled
     }
 
     private static let cutSelector = #selector(UIResponderStandardEditActions.cut(_:))
     private static let pasteSelector = #selector(UIResponderStandardEditActions.paste(_:))
 
-    // 走当前（可能已被替换的）canPerformAction：可编辑内容返回 true，普通正文返回 false。
+    // 输入框 / 文本域等可编辑内容保持系统原生菜单（粘贴、全选）
     private static func isEditableContext(_ responder: UIResponder) -> Bool {
         responder.canPerformAction(cutSelector, withSender: nil)
             || responder.canPerformAction(pasteSelector, withSender: nil)
+    }
+
+    @available(iOS 16.0, *)
+    private static func customActions(responder: UIResponder?) -> [UIMenuElement] {
+        guard actionsEnabled else { return [] }
+        let highlight = UIAction(title: "划线", image: UIImage(systemName: "highlighter")) { _ in
+            notifyWeb("highlight", responder: responder)
+        }
+        let note = UIAction(title: "写笔记", image: UIImage(systemName: "square.and.pencil")) { _ in
+            notifyWeb("note", responder: responder)
+        }
+        return [highlight, note]
     }
 
     @available(iOS 16.0, *)
@@ -82,51 +83,37 @@ enum SelectionMenuSuppressor {
         typealias OriginalIMP = @convention(c) (AnyObject, Selector, UIEditMenuInteraction, UIEditMenuConfiguration, [UIMenuElement]) -> UIMenu?
         let original = unsafeBitCast(method_getImplementation(method), to: OriginalIMP.self)
         let block: @convention(block) (AnyObject, UIEditMenuInteraction, UIEditMenuConfiguration, [UIMenuElement]) -> UIMenu? = { receiver, interaction, configuration, suggested in
-            if isActive, let responder = receiver as? UIResponder, !isEditableContext(responder) {
-                return UIMenu(title: "", children: [])
-            }
-            return original(receiver, selector, interaction, configuration, suggested)
+            let base = original(receiver, selector, interaction, configuration, suggested)
+            guard let responder = receiver as? UIResponder, !isEditableContext(responder) else { return base }
+            let custom = customActions(responder: responder)
+            guard !custom.isEmpty else { return base }
+            let existing = base?.children ?? suggested
+            return UIMenu(title: base?.title ?? "", options: base?.options ?? [], children: custom + existing)
         }
         class_replaceMethod(cls, selector, imp_implementationWithBlock(block), method_getTypeEncoding(method))
         return true
     }
 
-    @available(iOS 16.0, *)
-    private static func installPresentEditMenu() -> Bool {
-        let selector = NSSelectorFromString("presentEditMenuWithConfiguration:")
-        guard let method = class_getInstanceMethod(UIEditMenuInteraction.self, selector) else { return false }
-        typealias OriginalIMP = @convention(c) (AnyObject, Selector, UIEditMenuConfiguration) -> Void
-        let original = unsafeBitCast(method_getImplementation(method), to: OriginalIMP.self)
-        let block: @convention(block) (AnyObject, UIEditMenuConfiguration) -> Void = { receiver, configuration in
-            if isActive,
-               let interaction = receiver as? UIEditMenuInteraction,
-               let responder = interaction.view as? UIResponder,
-               !isEditableContext(responder) {
-                return
+    private static func notifyWeb(_ action: String, responder: UIResponder?) {
+        guard let webView = findWebView(from: responder) else { return }
+        let js = "window.\(jsBridge) && window.\(jsBridge)('\(action)')"
+        DispatchQueue.main.async {
+            webView.evaluateJavaScript(js) { _, error in
+                if let error = error {
+                    NSLog("[SelectionMenu] JS bridge error: %@", error.localizedDescription)
+                }
             }
-            original(receiver, selector, configuration)
         }
-        class_replaceMethod(UIEditMenuInteraction.self, selector, imp_implementationWithBlock(block), method_getTypeEncoding(method))
-        return true
     }
 
-    private static func installCanPerformAction(on cls: AnyClass) -> Bool {
-        let selector = #selector(UIResponder.canPerformAction(_:withSender:))
-        guard let method = class_getInstanceMethod(cls, selector) else { return false }
-        typealias OriginalIMP = @convention(c) (AnyObject, Selector, Selector, Any?) -> Bool
-        let original = unsafeBitCast(method_getImplementation(method), to: OriginalIMP.self)
-        let block: @convention(block) (AnyObject, Selector, Any?) -> Bool = { receiver, action, sender in
-            if isActive, let responder = receiver as? UIResponder {
-                // 直接用原始实现判断是否可编辑，避免再次进入本替换造成递归。
-                let editable = original(responder, selector, cutSelector, sender)
-                    || original(responder, selector, pasteSelector, sender)
-                if !editable { return false }
-            }
-            return original(receiver, selector, action, sender)
+    private static func findWebView(from responder: UIResponder?) -> WKWebView? {
+        if let webView = attachedWebView { return webView }
+        var view: UIView? = responder as? UIView
+        while let current = view {
+            if let webView = current as? WKWebView { return webView }
+            view = current.superview
         }
-        // class_replaceMethod：WKContentView 自己没实现该方法时新增到子类，而不是改到 UIResponder 上
-        class_replaceMethod(cls, selector, imp_implementationWithBlock(block), method_getTypeEncoding(method))
-        return true
+        return nil
     }
 }
 
@@ -135,18 +122,17 @@ public class SelectionMenuPlugin: CAPPlugin, CAPBridgedPlugin {
     public let identifier = "SelectionMenuPlugin"
     public let jsName = "SelectionMenu"
     public let pluginMethods: [CAPPluginMethod] = [
-        CAPPluginMethod(name: "setActive", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "getStatus", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "setActionsEnabled", returnType: CAPPluginReturnPromise),
     ]
-
-    @objc func setActive(_ call: CAPPluginCall) {
-        let active = call.getBool("active") ?? false
-        if active { SelectionMenuSuppressor.installIfNeeded() }
-        SelectionMenuSuppressor.isActive = active
-        call.resolve()
-    }
 
     @objc func getStatus(_ call: CAPPluginCall) {
         call.resolve(SelectionMenuSuppressor.status())
+    }
+
+    @objc func setActionsEnabled(_ call: CAPPluginCall) {
+        let enabled = call.getBool("enabled") ?? true
+        SelectionMenuSuppressor.setActionsEnabled(enabled)
+        call.resolve()
     }
 }

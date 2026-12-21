@@ -1852,12 +1852,6 @@ html.sheet-open .toast {
   color: var(--ink-muted);
 }
 
-.setting-hint {
-  margin: 8px 6px 2px;
-  font-size: 11.5px;
-  line-height: 1.5;
-  color: var(--ink-muted);
-}
 
 /* 设置分组（浅色 / 纯白 / 深色由 iOS 主题令牌承载分组卡片，这里给基础布局） */
 .settings-group + .settings-group,
@@ -2244,7 +2238,7 @@ html.sheet-open .toast {
   .reader-top,
   .reader-nav,
   .tts-bar,
-  .mark-bar,
+  .selection-bar,
   .text-mode,
   .mode-empty,
   .read-progress,
@@ -3251,56 +3245,38 @@ html[data-theme] .has-tts .reader-main {
   padding-bottom: calc(138px + var(--safe-bottom));
 }
 
-html[data-theme] .mark-top-btn[aria-pressed="true"] {
-  color: var(--accent);
-  background: var(--accent-soft);
-}
-
-html[data-theme] .mark-bar {
+html[data-theme] .selection-bar {
   bottom: max(calc(64px + var(--safe-bottom)), calc(var(--keyboard-inset, 0px) + 8px));
   border-radius: var(--dsw-radius-lg);
   background: var(--dsw-alias-bg-layer-2);
   box-shadow: var(--dsw-shadow-lv3);
 }
-
-html[data-theme] .has-tts .mark-bar {
+html[data-theme] .has-tts .selection-bar {
   bottom: max(calc(124px + var(--safe-bottom)), calc(var(--keyboard-inset, 0px) + 8px));
 }
-
-html[data-theme] .mark-mode .reader-main {
+html[data-theme] .selection-bar-open .reader-main {
   padding-bottom: calc(172px + var(--safe-bottom));
 }
-
-html[data-theme] .mark-mode.has-tts .reader-main {
+html[data-theme] .selection-bar-open.has-tts .reader-main {
   padding-bottom: calc(232px + var(--safe-bottom));
 }
-
-html[data-theme] .mark-mode .toast {
+html[data-theme] .selection-bar-open .toast {
   bottom: calc(156px + var(--safe-bottom));
 }
-
-html[data-theme] .mark-mode.has-tts .toast {
+html[data-theme] .selection-bar-open.has-tts .toast {
   bottom: calc(216px + var(--safe-bottom));
 }
-
-html[data-theme] .mark-btn {
+html[data-theme] .selection-btn {
   background: var(--ios-fill);
   color: var(--ink);
   font-weight: 550;
 }
-
-html[data-theme] .mark-btn--exit {
-  background: transparent;
-  color: var(--accent);
-}
-
-html[data-theme] .mark-btn--primary {
+html[data-theme] .selection-btn--primary {
   background: var(--accent);
   color: var(--accent-ink);
   font-weight: 600;
 }
-
-html[data-theme] .mark-btn--primary:active {
+html[data-theme] .selection-btn--primary:active {
   background: var(--dsh-accent-pressed);
   opacity: 1;
 }
@@ -3653,17 +3629,9 @@ mark.user-hl:focus-visible {
   color: var(--accent);
 }
 
-/* ---------- 划线模式：顶栏入口 + 底部模式条 ---------- */
+/* ---------- 选区操作条（Web / PWA / 原生菜单不可用时兜底） ---------- */
 
-.mark-top-btn[aria-pressed="true"] {
-  color: var(--accent-ink);
-  background: var(--accent);
-}
-.mark-top-btn[aria-disabled="true"] {
-  opacity: .36;
-}
-
-.mark-bar {
+.selection-bar {
   position: fixed;
   left: 50%;
   bottom: max(calc(68px + var(--safe-bottom)), calc(var(--keyboard-inset, 0px) + 8px));
@@ -3679,55 +3647,41 @@ mark.user-hl:focus-visible {
   background: var(--surface);
   color: var(--ink);
   box-shadow: var(--shadow);
-  animation: mark-bar-in .18s ease;
+  animation: selection-bar-in .18s ease;
 }
-.mark-bar[hidden] {
+.selection-bar[hidden] {
   display: none;
 }
-@keyframes mark-bar-in {
+@keyframes selection-bar-in {
   from { opacity: 0; transform: translate(-50%, 8px); }
   to { opacity: 1; transform: translate(-50%, 0); }
 }
-/* 朗读条可见时，模式条叠在朗读条上方；软键盘弹出时抬到键盘上方 */
-.has-tts .mark-bar {
+/* 朗读条可见时，选区操作条叠在朗读条上方；软键盘弹出时抬到键盘上方 */
+.has-tts .selection-bar {
   bottom: max(calc(130px + var(--safe-bottom)), calc(var(--keyboard-inset, 0px) + 8px));
 }
-.mark-mode .reader-main {
+.selection-bar-open .reader-main {
   padding-bottom: calc(176px + var(--safe-bottom));
 }
-.mark-mode.has-tts .reader-main {
+.selection-bar-open.has-tts .reader-main {
   padding-bottom: calc(238px + var(--safe-bottom));
 }
-.mark-mode .toast {
+.selection-bar-open .toast {
   bottom: calc(160px + var(--safe-bottom));
 }
-.mark-mode.has-tts .toast {
+.selection-bar-open.has-tts .toast {
   bottom: calc(222px + var(--safe-bottom));
 }
-html.sheet-open .mark-bar {
+html.sheet-open .selection-bar {
   display: none;
 }
-
-.mark-bar-info {
+.selection-bar-info {
   display: flex;
   align-items: center;
-  gap: 8px;
   min-width: 0;
   padding-right: 4px;
 }
-.mark-bar-badge {
-  flex: 0 0 auto;
-  padding: 2px 7px;
-  border-radius: 999px;
-  background: var(--accent-soft);
-  color: var(--accent);
-  font-family: var(--font-ui);
-  font-size: 11px;
-  font-weight: 650;
-  letter-spacing: .04em;
-  line-height: 1.5;
-}
-.mark-bar-status {
+.selection-bar-status {
   flex: 1 1 auto;
   min-width: 0;
   overflow: hidden;
@@ -3739,15 +3693,16 @@ html.sheet-open .mark-bar {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.mark-bar.is-ready .mark-bar-status {
+.selection-bar.is-ready .selection-bar-status {
   color: var(--ink);
 }
-.mark-bar-actions {
+.selection-bar-actions {
   display: flex;
   align-items: center;
+  justify-content: flex-end;
   gap: 5px;
 }
-.mark-btn {
+.selection-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -3762,32 +3717,21 @@ html.sheet-open .mark-bar {
   white-space: nowrap;
   cursor: pointer;
 }
-.mark-btn:active {
+.selection-btn:active {
   background: var(--ios-fill);
 }
-.mark-btn[disabled] {
+.selection-btn[disabled] {
   opacity: .38;
   cursor: default;
 }
-.mark-btn[disabled]:active {
+.selection-btn[disabled]:active {
   background: var(--surface-2);
 }
-.mark-btn--exit {
-  margin-right: auto;
-  padding: 0 8px;
-  background: transparent;
-  color: var(--ink-soft);
-  font-weight: 550;
-}
-.mark-btn--exit:active {
-  background: transparent;
-  opacity: .6;
-}
-.mark-btn--primary {
+.selection-btn--primary {
   background: var(--accent);
   color: var(--accent-ink);
 }
-.mark-btn--primary:active {
+.selection-btn--primary:active {
   background: var(--accent);
   opacity: .82;
 }
@@ -3956,7 +3900,61 @@ mark.search-hit {
   line-height: 1.6;
 }
 
+/* 已有划线操作面板 */
+.hl-note-preview {
+  margin: 0 0 12px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--surface-2);
+  color: var(--ink-soft);
+  font-family: var(--font-ui);
+  font-size: 13.5px;
+  line-height: 1.6;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.hl-action-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 14px;
+}
+.hl-action-btn {
+  width: 100%;
+  min-height: 46px;
+  padding: 0 14px;
+  border-radius: 12px;
+  background: var(--surface-2);
+  color: var(--ink);
+  font-family: var(--font-ui);
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.hl-action-btn:active {
+  background: var(--ios-fill);
+}
+.hl-action-btn--primary {
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+.hl-action-btn--danger {
+  color: #c0392b;
+}
+html[data-ios-theme] .hl-action-btn {
+  background: var(--ios-card-bg);
+  color: var(--ink);
+}
+html[data-ios-theme] .hl-action-btn--primary {
+  background: var(--ios-accent);
+  color: #ffffff;
+}
+html[data-ios-theme] .hl-action-btn--danger {
+  color: #ff3b30;
+}
+
 html[data-ios-theme] .sheet--search,
+html[data-ios-theme] .sheet--hl-actions,
 html[data-ios-theme] .sheet--note {
   background: var(--ios-grouped-bg);
 }
@@ -3982,11 +3980,7 @@ html[data-ios-theme] .note-input {
   border-color: var(--ios-separator-soft);
   background: var(--ios-card-bg);
 }
-html[data-ios-theme] .mark-top-btn[aria-pressed="true"] {
-  color: #ffffff;
-  background: var(--ios-accent);
-}
-html[data-ios-theme] .mark-bar {
+html[data-ios-theme] .selection-bar {
   bottom: max(calc(60px + var(--safe-bottom)), calc(var(--keyboard-inset, 0px) + 8px));
   border: .5px solid var(--ios-separator-soft);
   border-radius: 22px;
@@ -3995,50 +3989,41 @@ html[data-ios-theme] .mark-bar {
   backdrop-filter: saturate(180%) blur(20px);
   box-shadow: var(--dsw-shadow-lv3);
 }
-html[data-ios-theme] .has-tts .mark-bar {
+html[data-ios-theme] .has-tts .selection-bar {
   bottom: max(calc(120px + var(--safe-bottom)), calc(var(--keyboard-inset, 0px) + 8px));
 }
-html[data-ios-theme] .mark-mode .reader-main {
+html[data-ios-theme] .selection-bar-open .reader-main {
   padding-bottom: calc(166px + var(--safe-bottom));
 }
-html[data-ios-theme] .mark-mode.has-tts .reader-main {
+html[data-ios-theme] .selection-bar-open.has-tts .reader-main {
   padding-bottom: calc(226px + var(--safe-bottom));
 }
-html[data-ios-theme] .mark-mode .toast {
+html[data-ios-theme] .selection-bar-open .toast {
   bottom: calc(150px + var(--safe-bottom));
 }
-html[data-ios-theme] .mark-mode.has-tts .toast {
+html[data-ios-theme] .selection-bar-open.has-tts .toast {
   bottom: calc(210px + var(--safe-bottom));
 }
-html[data-ios-theme] .mark-bar-badge {
-  background: var(--ios-fill);
-  color: var(--ios-accent);
-}
-html[data-ios-theme] .mark-bar-status {
+html[data-ios-theme] .selection-bar-status {
   font-size: 13px;
 }
-html[data-ios-theme] .mark-btn {
+html[data-ios-theme] .selection-btn {
   min-height: 38px;
   background: var(--ios-fill);
   color: var(--ink);
   font-size: 14px;
   font-weight: 500;
 }
-html[data-ios-theme] .mark-btn--exit {
-  background: transparent;
-  color: var(--ios-accent);
-  font-weight: 500;
-}
-html[data-ios-theme] .mark-btn--primary {
+html[data-ios-theme] .selection-btn--primary {
   background: var(--ios-accent);
   color: #ffffff;
   font-weight: 600;
 }
-html[data-ios-theme] .mark-btn--primary:active {
+html[data-ios-theme] .selection-btn--primary:active {
   background: var(--ios-accent-pressed);
   opacity: 1;
 }
-html[data-ios-theme] .mark-btn[disabled] {
+html[data-ios-theme] .selection-btn[disabled] {
   opacity: .38;
 }
 html[data-ios-theme] .shelf-search-btn {
