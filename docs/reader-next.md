@@ -1,6 +1,6 @@
-# 阅读器下一步：划线交互与 Vite 构建
+# 阅读器演进记录：划线交互、页面栈与 Vue 3 + Ionic 迁移
 
-> 状态：设计记录（2026-12-19，2026-12-20 定稿划线交互，2026-12-22 视觉与颜色分类、页面栈）。§1 已实现为「原生选区 + 菜单划线 + 5 色纸感高亮」（`2026.12.22e`），§4 页面栈已实现（`2026.12.22f`）；§2 Vite 与 §3 Vue 3 + Vant 4 尚未开始。
+> 状态：设计记录（2026-12-19，2026-12-20 定稿划线交互，2026-12-22 视觉与颜色分类、页面栈、Vue 3 + Ionic 迁移）。§1 已实现为「原生选区 + 菜单划线 + 5 色纸感高亮」（`2026.12.22e`）；§4 页面栈已实现（`2026.12.22f`）；§2 / §3 已按 **Vite 8 + Vue 3.5 + Ionic Vue 9** 全量替换实现（`2026.12.22g`），原计划的 Vant 4 未引入。
 
 ## 1. 划线 / 笔记交互：原生选区 + 菜单划线（2026-12-20 定稿）
 
@@ -58,59 +58,40 @@
 - 真机：iPad 安装启动、`SelectionMenu status` 日志与手动长按菜单（系统菜单同时出现 划线 / 写笔记 / 拷贝 / 查询 等）确认记录见工作区 `.notes/ios-device/README.md`；用户确认「这样蛮好」。
 - 视觉回归（`2026.12.22e`）：Playwright WebKit 74 项通过；截图核对 iPad 纸感高亮、纸页摘录操作面板（5 色点）、编辑笔记面板与 390 / 320 宽色点工具条。
 
-## 2. Vite 引入（已定必要，待实现）
+## 2. Vite 构建（已实现：Vite 8 + Vue 3 + Ionic Vue 9，`2026.12.22g`）
 
 ### 结论
 
-- 引入 Vite 作为 `packages/reader-core` 的构建工具（开发与打包），替代当前「零构建静态文件直接发布」的方式；组件栈同步定为 **Vue 3 + Vant 4**（见 §3）。
-- 迁移分阶段：先让现有页面通过 Vite + Vue 3 构建并保持行为等价，再逐步用 Vue 组件与 Vant 4 替换现有 HTML 模板 / 抽屉 / 设置列表；阅读正文与选区逻辑仍保留原生 DOM 能力。
+- `packages/reader-core` 已迁移为 Vite 8 应用：入口 `src/main.js`，源码在 `src/`（`App.vue`、`views/`、`components/`、`components/sheets/`、`core/`、`lib/icons.js`），纯逻辑保留在 `lib/`（新增 `lib/chapter-render.js`）。
+- 构建输出保持**固定文件名**，不产生带哈希的动态 chunk：
+  - `app.js`（单文件 ESM，内联 Vue 3 + Ionic Vue + 业务代码，约 1.31 MB / gzip 约 295 KB）；
+  - `vendor/ionic.css`（`@ionic/core/css/core.css` 等核心样式，约 11 KB / gzip 约 2.5 KB）；
+  - `index.html`、`style.css`、`theme-ios.css`、`host/*`、`vendor/capacitor.js` 保持静态原文件不变。
+- 构建命令：`npm run build:reader`（等价于 `npm run build -w @wenxpro/books-reader-core`）；根 `package.json` 同时提供 `dev:reader`（Vite watch）。
+- 构建产物 `app.js` 与 `vendor/ionic.css` 随仓库提交，`server.mjs` / `sync-core.mjs` / `apps/mobile/scripts/build-web.mjs` / npm `files` 白名单继续沿用固定文件布局（`vendor/` 目录本来就随包复制），四个 npm 包与宿主的发布流程不变。
+- `scripts/precommit.sh` 与 `.github/workflows/{verify,release}.yml` 在 `sync-core` 前执行 `npm run build:reader`；CI 额外执行 `git diff --exit-code -- packages/reader-core/app.js packages/reader-core/vendor/ionic.css` 校验提交产物与源码一致。
 
-### 必须保持的契约（硬约束）
+### 必须保持的契约（均已保持）
 
-- URL / 路径：`/reader/index.html`（独立 Web / PWA）、`/books-reader/reader/index.html`（DSH 插件）、`https://localhost/reader/index.html`（Capacitor iOS / Android）；构建资源使用相对路径，不写死站点根路径。
-- 宿主契约 `books-reader-host/1` 与 `host-manifest.json`：入口 `index.html`；样式顺序 `style.css → host/dsh-base.css → theme-ios.css → host/dsh-final.css`；`host/dsh-embed.js` 必须在 `<head>` 同步执行（Vite 默认模块脚本延迟，需保留同步桥接脚本或单独入口，避免 DSH 主题闪烁）。
-- `theme-ios.css` 是唯一 iOS 外观来源，`host/*.css` 仍由 `html[data-dsh-embed]` 限定；Vite 拆分 CSS 时保持加载顺序，或保留这些 CSS 为静态文件引用。
-- 内容仍来自外置目录（`--content` / `BOOKS_DIR`）；`build-data` 产物 `data/library.json`、`data/relations.json`、`data/search-index.json` 与仓库解耦，阅读器 npm 包不打包书稿与搜索索引。
-- 保留 `sw.js` Service Worker 预缓存与离线导航回退、PWA manifest 与图标、`vendor/capacitor.js` 原生桥。
-- `host-dsh-server` 与 `server.mjs` 的静态白名单继续只放行声明资源；npm 四包同版本、单 tag 产出四个 tarball 的发布方式不变。
+- URL / 路径不变：`/reader/index.html`、`/books-reader/reader/index.html`、`https://localhost/reader/index.html`；资源全部使用相对路径。
+- `host-manifest.json` 与 `books-reader-host/1` 不变；`index.html` 资源顺序为 `vendor/ionic.css → style.css → host/dsh-base.css → theme-ios.css → host/dsh-final.css`，`host/dsh-embed.js` 仍在 `<head>` 同步执行，避免 DSH 主题闪烁。
+- `theme-ios.css` 仍是唯一 iOS 外观源，`host/*.css` 仍以 `html[data-dsh-embed]` 限定；DSH 嵌入下的主题行隐藏、host 令牌覆盖（新增 `ion-modal.sheet-modal` 的 DSH 背景/圆角变量）保持。
+- 内容仍来自外置目录；`build-data` 产物与仓库解耦；`sw.js` Service Worker 预缓存清单新增 `./vendor/ionic.css`、`./lib/chapter-render.js` 并同步版本号；PWA manifest、图标、`vendor/capacitor.js` 不变。
+- 原生 App 构建零改动：仍由 `scripts/build-web.mjs` 复制 reader-core 运行时（含构建好的 `app.js` 与 `vendor/ionic.css`）到 `apps/mobile/www`；iOS `SelectionMenuPlugin.swift`、Android `MainActivity` 键盘 inset 桥、原生 TTS 插件均不变。
 
-### 迁移步骤（建议）
+## 3. 样式与组件方案（已实现：Vue 3 + Ionic Vue 9，未引入 Vant 4）
 
-1. **Vite 基础构建（行为等价）**
-   - 在 `packages/reader-core` 增加 Vite 配置与入口；推荐第一阶段**固定产物文件名**（沿用 `app.js`、`style.css`、`theme-ios.css`、`host/*` 等），或产出 asset manifest 并让静态服务 / 白名单消费，避免直接引入哈希文件名破坏现有 `host-contract` 白名单、`host-dsh-server` 路由、`sw.js` 预缓存与测试。
-   - 统一各宿主的产物来源：`host-dsh-server` 的内置运行时（`scripts/sync-core.mjs`）、`server.mjs`、`apps/mobile/scripts/build-web.mjs` 均从 reader-core 构建产物复制；保留 `packages/reader-core/package.json` 的 `files` 白名单习惯。
-   - 保留 `host/dsh-embed.js` 首屏同步执行与 CSS 顺序；`sw.js` 预缓存清单与版本策略适配构建产物；`manifest.webmanifest`、图标、`vendor/` 仍随包发布。
-   - `scripts/precommit.sh`、CI 与发布烟测增加 Vite 构建及产物一致性检查；同步更新 `README.md`、`docs/host-contract.md`、`packages/reader-core/README.md`、`apps/mobile/README.md`。
-2. **哈希与缓存策略（后续可选）**
-   - 若启用文件名哈希，由构建 manifest 驱动 `host-contract` / 静态路由白名单与 Service Worker 预缓存清单；保留入口 `index.html` 与内容数据 URL。
-
-### 预计影响文件
-
-- reader-core：`index.html`、`app.js`、`style.css`、`theme-ios.css`、`host/*`、`vendor/capacitor.js`、`sw.js`、`manifest.webmanifest`、`package.json`、`server.mjs`、`host-manifest.json`、`test/*`；
-- 宿主：`packages/host-contract/index.js`、`packages/host-dsh-server/src/index.js`、`packages/host-dsh-server/lib/reader-core`（生成物）、`scripts/sync-core.mjs`；
-- 移动端：`apps/mobile/scripts/build-web.mjs`，以及 Capacitor `ios` / `android` 的 public 资源同步（`cap sync` 流程不变）；
-- 工程：根 `package.json`、`scripts/precommit.sh`、`scripts/validate-packages.mjs`、`scripts/smoke-clean-install.mjs`、GitHub Actions。
-
-### 风险
-
-- 资源命名 / 顺序变化导致 DSH 嵌入主题闪烁或白名单 404；
-- Service Worker 旧缓存残留（外壳与正文缓存版本需同步升级）；
-- 原生 App 打包目录与 DSH 内置运行时不同步；
-- 与划线交互重构并行时需分阶段回归：先保证行为等价，再改交互。
-
-## 3. 样式与组件方案（已定：Vue 3 + Vant 4，待实现）
-
-- 现状：原生 CSS + 设计令牌（`style.css`、`theme-ios.css`、`host/dsh-*.css`），组件为 HTML 模板 + 原生事件，无框架 / UI 库依赖。
-- **已定选型**：Vite + **Vue 3 + Vant 4**。
-- **Vant 4 是否还需要额外引入移动端组件**：不需要。Vant 4 包本身已包含移动端组件（SearchBar、Popup、ActionSheet、Dialog、Cell / List、Field、Button 等）与 `van-icon` 图标，没有单独的「移动端组件包」或图标包。运行时依赖 `vue` + `vant`；Vite 构建还需要 `vite`、`@vitejs/plugin-vue`。
-- **样式引入方式**（实现时二选一）：
-  - 完整引入：`import 'vant/lib/index.css'`，简单直接，CSS 体积略大；
-  - 按需引入（Vant 4 推荐）：`unplugin-vue-components` + `@vant/auto-import-resolver`，在 `.vue` 模板中使用组件时自动引入组件与样式。如还要自动导入函数式 API，可再加 `unplugin-auto-import`；注意 `showToast / showDialog / showNotify / showImagePreview` 等函数式组件的样式不会被组件解析器自动引入，需要单独 `import 'vant/es/toast/style'` 等。项目现有自绘 Toast / 抽屉可优先保留或后续统一，避免重复体系。
-- **主题适配**：用 Vant `ConfigProvider` 与 `--van-*` CSS 变量映射到现有 iOS / DSH 设计 token，不引入第二套视觉风格。
-- **移动端适配**：Vant 4 默认使用 375 设计宽度的 px 样式；项目现有响应式布局、`env(safe-area-inset-*)` 与 `--keyboard-inset` 继续复用。**默认不引入** `postcss-px-to-viewport` / rem 适配，避免影响现有 px 响应式布局与 iPad 宽屏；确需缩放时再单独评估。
-- **路由与状态**：Vue Router、Pinia 不是 Vant 必需依赖；现有 hash 路由与状态模块可先保留，后续按组件化需要再决定是否引入。
-- **约束**：Vant 默认样式需通过 token 覆盖，保持独立 Web / DSH / iOS 外观一致；新增依赖纳入移动端打包与四包发布回归；使用 Vue 3 对应的 Vant 4（不使用 Vant 2）。
-- **待确认细节**：Vant 完整引入 CSS 还是按需自动引入；是否同时引入 `unplugin-auto-import`；Vant 组件替换范围与节奏（先搜索 / 抽屉 / 设置列表，还是逐步全量）。
+- **最终选型**：Vite 8 + Vue 3.5 + `@ionic/vue` 9.1.1（`IonicVue` 插件、`mode: 'ios'`）+ 现有 CSS 设计令牌。原计划的 Vant 4 未引入：Ionic 已覆盖底部弹层、搜索框、输入框等移动端控件，继续使用现有自绘样式比整套换成 Vant 视觉更少改动；`vue-router` 与 `ionicons` 仅作为 `@ionic/vue` 的依赖存在，路由仍使用自定义 hash 路由 + 页面栈（未使用 Ionic Router）。
+- **架构**：
+  - `src/App.vue`：`<ion-app>` 根 + 启动/错误态 + 视图切换 + 全局覆盖层；
+  - `src/views/`：`ShelfView.vue`、`BookView.vue`、`ReadView.vue`、`NotFoundView.vue`；
+  - `src/components/`：`SheetHost.vue`（单例 `IonModal` 承载 9 个面板，按面板配置 breakpoints/initialBreakpoint，`keepContentsMounted` + `handle` + `backdropDismiss`，固定定位并用 `--keyboard-inset` 避让软键盘）、`SheetShell.vue`、`sheets/{Toc,Settings,Annotations,ColorNames,Search,HighlightActions,Note,Bookmarks,Backup}Sheet.vue`、`SelectionBar.vue`、`RelationPopover.vue`、`ToastHost.vue`、`AppIcon.vue`、`BookCard.vue`、`ContinueCard.vue`、`TocGroups.vue`；
+  - `src/core/`：`app-state.js`（响应式应用状态 / 设置 / 关联索引）、`reader.js`（章节加载、正文 computed、滚动锚点与已读进度）、`annotations.js`（划线 / 整组 / 笔记面板 / 撤销恢复）、`selection.js`（系统选区映射、原生菜单回调、底部工具条状态）、`tts.js`（Web Speech / 原生 TTS / 朗读条状态）、`navigation.js`（路由 + 页面栈）、`ui.js`（Toast + sheet 状态）、`highlight-colors.js`、`settings-actions.js`、`bookmarks.js`、`backup.js`、`cache.js`、`search.js`、`relation-popover.js`、`global-events.js`、`boot.js`。
+- **Ionic 使用范围**：`ion-app`；全部 9 个底部面板用 `IonModal`（sheet 模式：拖拽手柄、下滑关闭、遮罩、焦点管理、安全区；面板默认高度：设置 / 搜索 0.9、目录 / 笔记与划线 0.86、备份 0.84、笔记 / 书签 0.74、分类名称 / 划线操作 0.64；打开状态下切到另一面板时沿用当前已展示高度，避免底部留白）；搜索面板使用 `IonSearchbar`（`show-cancel-button="never"`、隐藏 WebKit 原生搜索清除按钮，打开时聚焦）；笔记面板使用 `IonTextarea`。其余按钮、纸感高亮、5 色点、纸页摘录、关联气泡、可点 Toast 保留现有 DOM/CSS 类与交互。
+- **样式策略**：`style.css`（基础布局 + DSH 外观）与 `theme-ios.css`（iOS 主题）继续作为全局样式静态加载；Ionic 核心样式单独输出为 `vendor/ionic.css`；只在 `style.css` / `theme-ios.css` 增补 `ion-modal.sheet-modal` 的尺寸、固定定位、`--sheet-bp` 高度与 `ion-searchbar` / `ion-textarea` 适配规则（选择器提高特异性以覆盖旧 `.sheet` 绝对定位规则）；`host/dsh-base.css` 仅追加 `html[data-dsh-embed]` 限定的 IonModal 变量覆盖。Ionic modal 的 `--border-radius` 必须写单值（如 `22px`，不要写四值简写 `22px 22px 0 0`）：Ionic 的 sheet 圆角通过 `border-start-start-radius: var(--border-radius)` 单角逻辑属性应用，四值在 Chromium 中会被当作非法值丢弃导致顶部直角；单值由 Ionic 自动只圆上方两角。
+- **迁移中做的小修正**：窄屏（≤430px）隐藏书架顶栏「随身书房」副标题并给 `.shelf-head.shell` 加左右安全内边距，消除 390 宽横向溢出；正文仍走文档流滚动（未放进 `ion-content`），选区偏移 / 高亮 / TTS 滚动 / `viewAnchor` 逻辑保持原实现。
+- **保留的原生 / 命令式部分**：正文选区与高亮片段渲染（`v-html` + `lib/chapter-render.js` 纯函数）、关联气泡精确贴靠与滑动、可点 Toast 撤销、底部选区工具条手势宽限期、TTS 当前段高亮与滚动跟随、本地存储与备份合并逻辑（`lib/state.js` 不变）。
+- **验证**：见下方「当前状态与下一步」与工作区 `.notes/ios-device/README.md` 的 `2026.12.22g` 记录。
 
 ## 4. 页面栈与系统返回（2026-12-22，`2026.12.22f` 已实现）
 
@@ -138,9 +119,10 @@
 
 ## 5. 当前状态与下一步
 
-- 已完成：划线交互定稿为原生选区 + 菜单划线 + 5 色纸感高亮 + 分类命名 + 笔记与划线列表（§1，`2026.12.22e`）；页面栈与系统返回（§4，`2026.12.22f`）。
-- 待实施：Vite + Vue 3 + Vant 4 技术栈（§2 / §3）尚未改代码。
-- 建议实施顺序：
-  1. 原生选区菜单划线在 iPad 真机验收（剩桌面端与其它面板 / 备份回归按常规发版验证）；
-  2. Vite + Vue 3 挂载壳迁移（行为等价），再逐步接入 Vant 4 组件与主题 token；
-  3. 回归独立 Web / PWA、DSH 嵌入、iOS / Android 原生壳与四包发布。
+- 已完成：划线交互（§1，`2026.12.22e`）、页面栈（§4，`2026.12.22f`）、Vite + Vue 3 + Ionic Vue 9 全量迁移（§2 / §3，`2026.12.22g`，未引入 Vant 4）。
+- 测试基线：
+  - 单测 `node --test packages/reader-core/test/*.test.mjs`：70 项通过（含新增 `chapter-render.test.mjs` 4 项；未设置 `BOOKS_DIR` 时完整书稿测试跳过）；
+  - `sh scripts/precommit.sh`（构建 + sync-core + 四包契约/服务端/客户端/烟测 + 产物一致）通过；
+  - Playwright WebKit 回归：原有 79 + 22 + 21 项与页面栈 28 项（适配 IonModal 选择器与动画等待）通过；新增 `/tmp/test_ionic_extra.py` 52 项（设置页 / 书签 / 键盘翻章 / 书页版本与目录 / 缓存按钮 / 搜索 / 关联气泡 / 备份 v1+v2 / 390 移动端布局）通过；`/tmp/test_tts_fake.py` 10 项（假 SpeechSynthesis：朗读条、语速菜单、暂停继续、上下段、停止、读完自动连播下一章并续播）通过；原生 TTS 与多关联气泡用桩验证通过。
+  - 真机：`2026.12.22g` 已构建、安装并启动到 iPad（见 `.notes/ios-device/README.md`）。
+- 后续可选：把 Playwright 回归脚本收进仓库（`e2e/`）并接入可选的本地/CI 步骤；如需压缩首屏体积，可评估按需注册 Ionic 组件替代 `@ionic/vue` 全量入口；原生 App 上人工核对 IonModal 下滑关闭、键盘避让与长按系统选区菜单。

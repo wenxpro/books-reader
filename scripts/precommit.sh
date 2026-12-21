@@ -29,7 +29,8 @@ if [ "$CLEAN" = "1" ] || [ ! -d "node_modules/@deepseek-ai/schemastery" ]; then
   fi
 fi
 
-step "1/7 同步 reader-core/契约运行时并校验四包与统一版本"
+step "1/7 构建 reader-core（Vite + Vue 3 + Ionic）、同步契约运行时并校验四包与统一版本"
+npm run --silent build:reader
 node scripts/sync-core.mjs
 node scripts/sync-core.mjs --check
 node scripts/validate-packages.mjs

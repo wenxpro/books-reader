@@ -1659,57 +1659,55 @@ html.sheet-open .toast {
 
 /* ---------- 抽屉：目录 / 设置 ---------- */
 
-.sheet-root {
+/* ---------- 抽屉：Ionic IonModal 底部 sheet ---------- */
+/* 外壳（遮罩 / 圆角 / 阴影 / 拖拽手柄 / 手势）由 IonModal 提供，.sheet 只负责内部布局与滚动。 */
+ion-modal.sheet-modal {
   position: fixed;
-  inset: 0;
-  bottom: var(--keyboard-inset, 0px);
-  z-index: 100;
-}
-.sheet-root[hidden] {
-  display: none;
-}
-
-.sheet-backdrop {
-  position: absolute;
-  inset: 0;
-  background: rgba(16, 12, 7, .48);
-  opacity: 0;
-  transition: opacity .18s ease;
-}
-.sheet-root.is-open .sheet-backdrop {
-  opacity: 1;
-}
-
-.sheet {
-  position: absolute;
+  top: 0;
   left: 0;
   right: 0;
-  bottom: 0;
+  bottom: var(--keyboard-inset, 0px);
+  width: auto;
+  height: auto;
+  --width: min(100vw, 600px);
+  --max-width: 600px;
+  --height: calc(100% - (var(--ion-modal-offset-top, 0px) + 10px));
+  --border-radius: 22px;
+  --background: var(--surface);
+  --color: var(--ink);
+  --backdrop-opacity: 0.35;
+  --box-shadow: 0 -18px 60px rgba(0, 0, 0, .25);
+  --ion-color-step-350: var(--line-strong);
+  color: var(--ink);
+}
+html body ion-modal.sheet-modal .sheet {
+  position: static;
+  inset: auto;
   display: flex;
   flex-direction: column;
-  max-height: 84vh;
-  max-height: min(84dvh, calc(100% - 12px));
-  padding-bottom: var(--safe-bottom);
-  border-radius: 22px 22px 0 0;
-  background: var(--surface);
+  width: 100%;
+  max-width: none;
+  min-width: 0;
+  height: calc(var(--sheet-bp, 1) * 100%);
+  min-height: 0;
+  max-height: 100%;
+  margin: 0;
+  padding: 0 0 var(--safe-bottom);
+  border: 0;
+  border-radius: 0;
+  background: transparent;
   color: var(--ink);
-  box-shadow: 0 -18px 60px rgba(0, 0, 0, .25);
-  transform: translateY(16px);
-  opacity: 0;
-  transition: transform .2s ease, opacity .2s ease;
-}
-.sheet-root.is-open .sheet {
-  transform: translateY(0);
+  box-shadow: none;
   opacity: 1;
+  transform: none;
+  transition: none;
+  overflow: hidden;
 }
-
-.sheet-grab {
-  width: 38px;
-  height: 4px;
-  margin: 8px auto 0;
-  border-radius: 99px;
-  background: var(--line-strong);
-  flex: 0 0 auto;
+html body ion-modal.sheet-modal .sheet-head {
+  padding-top: 16px;
+}
+html body ion-modal.sheet-modal .sheet-body {
+  min-height: 0;
 }
 
 .sheet-head {
@@ -2060,7 +2058,7 @@ html.sheet-open .toast {
   position: fixed;
   left: 50%;
   bottom: calc(74px + var(--safe-bottom));
-  z-index: 300;
+  z-index: 30000;
   max-width: 82vw;
   padding: 10px 16px;
   border-radius: 999px;
@@ -4554,4 +4552,11 @@ input:focus-visible,
 textarea:focus-visible,
 select:focus-visible {
   outline: none;
+}
+
+/* 窄屏书架：隐藏「随身书房」副标题，给顶栏三个图标留出空间 */
+@media (max-width: 430px) {
+  .shelf-head-note {
+    display: none;
+  }
 }

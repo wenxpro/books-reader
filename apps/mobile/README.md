@@ -26,7 +26,7 @@ apps/mobile/
 
 ## 原生朗读流程
 
-1. 用户点「朗读」时，网页端（`packages/reader-core/app.js` 的 `buildNativeTtsQueue`）按当前文字版本（原文/白话/对照）把**当前章到全书末尾**逐章取回，切成 ≤55 字的朗读片段（`[段落下标, 文本]`）。
+1. 用户点「朗读」时，网页端（`packages/reader-core/src/core/tts.js` 的 `buildNativeTtsQueue`）按当前文字版本（原文/白话/对照）把**当前章到全书末尾**逐章取回，切成 ≤55 字的朗读片段（`[段落下标, 文本]`）。
 2. 通过 `packages/reader-core/lib/tts-native.js` 把整条队列一次交给原生插件 `NativeTts.start`。
 3. 原生端接管后：逐句合成；读完一段通知页面更新高亮/滚动；读完一章自动切到队列里的下一章；全部读完通知 `finish`。页面在后台被挂起也不影响原生继续播。
 4. 页面回到前台时，原生的 `state` 事件（或 `getState`）会让阅读器自动切到正在朗读的章节与段落并恢复高亮。

@@ -264,7 +264,8 @@ test('提交的夹具模式：服务端只托管 reader-core 资源与白名单�
   assert.equal(html, readFileSync(path.join(LIB_READER, 'index.html'), 'utf8'))
 
   for (const [url, type, needle] of [
-    ['http://host/books-reader/reader/app.js', /javascript/, 'installHostBridge'],
+    ['http://host/books-reader/reader/app.js', /javascript/, 'books-reader-host/1'],
+    ['http://host/books-reader/reader/vendor/ionic.css', /text\/css/, '--ion-color-primary'],
     ['http://host/books-reader/reader/lib/host-bridge.js', /javascript/, 'books-reader-host/1'],
     ['http://host/books-reader/reader/host/dsh-embed.js', /javascript/, 'data-dsh-embed'],
     ['http://host/books-reader/reader/host/dsh-base.css', /text\/css/, 'html[data-dsh-embed]'],

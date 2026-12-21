@@ -1,7 +1,7 @@
 {
   "name": "@wenxpro/books-reader-core",
   "version": "0.2.0",
-  "description": "阅读器内核：静态阅读界面、iOS 主题单一来源、DSH 嵌入模式适配与内容清单构建工具。",
+  "description": "阅读器内核：Vue 3 + Ionic 阅读界面、iOS 主题单一来源、DSH 嵌入模式适配与内容清单构建工具。",
   "license": "MIT",
   "type": "module",
   "exports": {
@@ -28,11 +28,20 @@
     "README.md"
   ],
   "scripts": {
+    "build": "vite build",
     "build:data": "node tools/build-data.mjs --root ../../fixtures/hongloumeng-mini",
     "start": "node server.mjs",
     "test": "node --test test/*.test.mjs"
   },
   "dependencies": {
-    "@wenxpro/books-reader-host-contract": "0.2.0"
+    "@ionic/vue": "9.1.1",
+    "@wenxpro/books-reader-host-contract": "0.2.0",
+    "ionicons": "8.1.1",
+    "vue": "3.5.48",
+    "vue-router": "4.6.5"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-vue": "6.1.2",
+    "vite": "8.4.5"
   }
 }

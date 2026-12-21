@@ -204,6 +204,10 @@ html[data-ios-theme] .tts-top-btn.is-on {
 html[data-ios-theme] .shelf-head {
   padding: calc(14px + var(--safe-top)) 0 8px;
 }
+html[data-ios-theme] .shelf-head.shell {
+  padding-left: max(var(--pad), var(--safe-left));
+  padding-right: max(var(--pad), var(--safe-right));
+}
 
 html[data-ios-theme] .brand {
   gap: 9px;
@@ -802,6 +806,17 @@ html[data-ios-theme] .tts-rate-opt[aria-checked="true"] {
 }
 
 /* 抽屉与设置：iOS 分组列表样式 */
+html[data-ios-theme] ion-modal.sheet-modal {
+  --background: var(--ios-grouped-bg);
+  --border-radius: 22px;
+  --backdrop-opacity: 0.32;
+  --box-shadow: var(--dsw-shadow-lv3);
+  --ion-color-step-350: var(--ios-separator);
+  color: var(--ink);
+}
+html[data-ios-theme] ion-modal.sheet-modal .sheet-head {
+  padding-top: 14px;
+}
 html[data-ios-theme] .sheet-backdrop {
   background: rgba(0, 0, 0, .32);
   -webkit-backdrop-filter: none;
@@ -1168,4 +1183,47 @@ html[data-ios-theme] .error-seal {
   border-radius: 14px;
   background: var(--accent-soft);
   color: var(--ios-accent);
+}
+
+
+/* 搜索面板：IonSearchbar 直接作为圆角搜索框，去掉旧 .search-box 容器外框与重复聚焦环 */
+html[data-ios-theme] .sheet--search .search-box {
+  margin: 8px 12px 2px;
+  padding: 0;
+  min-height: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+html[data-ios-theme] .sheet--search .search-box:focus-within {
+  border-color: transparent;
+  box-shadow: none;
+}
+html[data-ios-theme] .sheet--search .search-box ion-searchbar.search-input {
+  --background: var(--ios-fill);
+  --border-radius: 10px;
+  --box-shadow: none;
+  --color: var(--ink);
+  --placeholder-color: var(--ink-muted);
+  --icon-color: var(--ink-muted);
+  --clear-button-color: var(--ink-muted);
+  --cancel-button-color: var(--ios-accent);
+  font-family: var(--font-ui);
+  padding: 0;
+}
+html[data-ios-theme] .sheet--note .note-input:focus-within,
+html[data-ios-theme] .note-input:focus-within {
+  border-color: var(--ios-accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+html[data-ios-theme] .sheet--search ion-searchbar.search-input input[type="search"]::-webkit-search-cancel-button,
+html[data-ios-theme] .sheet--search ion-searchbar.search-input input[type="search"]::-webkit-search-decoration {
+  display: none;
+  -webkit-appearance: none;
+  appearance: none;
+}
+html[data-ios-theme] .sheet--search ion-searchbar.search-input .searchbar-cancel-button {
+  display: none;
 }

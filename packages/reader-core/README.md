@@ -1,12 +1,15 @@
 # @wenxpro/books-reader-core
 
-`books-reader` 的阅读器内核包（静态 ESM / 零构建依赖）：阅读界面、iOS 主题单一来源、DSH 嵌入模式资源与内容清单构建工具。书稿格式规范见仓库根 [`docs/content-authoring.md`](../../docs/content-authoring.md)。
+`books-reader` 的阅读器内核包（Vite 8 + Vue 3 + Ionic Vue 9 构建为固定文件 `app.js` / `vendor/ionic.css`）：阅读界面、iOS 主题单一来源、DSH 嵌入模式资源与内容清单构建工具。书稿格式规范见仓库根 [`docs/content-authoring.md`](../../docs/content-authoring.md)。
 
 ## 包内文件
 
 ```text
-index.html               阅读器入口（style.css → host/dsh-base.css → theme-ios.css → host/dsh-final.css，head 同步加载 host/dsh-embed.js）
-app.js / lib/            阅读器主程序：路由与页面栈（语义父级 + 下钻压栈 / 同层替换 / 父级弹出，lib/router.js）、进度、书签、备份、朗读、跨书关联、host-bridge.js、selection-bar.js（选区工具条状态与 5 色色名 / 自定义分类名）、annotation-list.js（笔记与划线列表：跨段合并、按书架顺序、按颜色筛选与计数）、selection-menu.js（原生系统选区菜单增强适配层）；annotations.color 存 5 色分类（默认 amber），上次用色存 localStorage books-zh:highlight-color、分类名称存 books-zh:highlight-color-names（均不进备份）
+index.html               阅读器入口（vendor/ionic.css → style.css → host/dsh-base.css → theme-ios.css → host/dsh-final.css，head 同步加载 host/dsh-embed.js）
+src/                     Vue 3 + Ionic Vue 界面源码：main.js、App.vue、views/（书架 / 书页 / 阅读 / 404）、components/（IonModal 面板宿主 + 9 个 sheets、选区工具条、关联气泡、Toast）、core/（响应式状态、章节加载与滚动、划线笔记、选区、TTS、页面栈、备份 / 书签 / 搜索 / 缓存）
+app.js                   Vite 构建产物（单文件 ESM，固定文件名，随仓库提交；npm run build 生成）
+vendor/ionic.css         Vite 构建产物（Ionic 核心样式，随仓库提交）
+lib/                     纯逻辑模块：router（路由与页面栈策略）、state（localStorage / 备份兼容）、markdown、search、tts / tts-native、host-bridge、selection-bar（工具条状态 / 5 色色名 / 分类名）、annotation-list（列表合并 / 排序 / 计数）、selection-menu（原生选区菜单适配）、chapter-render（正文 / 关联渲染纯函数）
 style.css                基础布局与组件样式
 theme-ios.css            iOS 外观唯一来源（html[data-ios-theme]，light / white / dark）
 host/                    DSH 嵌入模式：dsh-base.css（布局/隐藏项）、dsh-final.css（派生变量）、dsh-embed.js（宿主主题桥）
@@ -17,6 +20,7 @@ server.mjs               本地预览 / 局域网静态服务（--content <内�
 tools/build-data.mjs     从内容目录生成 data/library.json、data/relations.json 与 data/search-index.json
 test/                    路由/状态/Markdown/TTS/主题宿主/协议/夹具测试 + content.test.mjs（设置 BOOKS_DIR 时跑完整书稿校验）
 vendor/capacitor.js      原生 App 桥接（Capacitor）
+vite.config.js           Vite 构建配置（入口 src/main.js → app.js + vendor/ionic.css）
 ```
 
 ## 独立 / PWA / 原生 App 用法
@@ -57,7 +61,7 @@ node tools/build-data.mjs --root <内容目录>
 
 阅读器还提供：书架页头全文搜索（按需加载 `search-index.json`）、原生选区 + 菜单划线 / 底部工具条 5 色纸感高亮（点已有高亮换色 / 写笔记 / 复制 / 删除撤销；白话模式不可用）、阅读设置页「笔记与划线」（当前书，按颜色筛选、跨段合并、跳段；分类名称可自定义；书架顶栏可查看全部书籍）、页面栈（书架 ← 书页 ← 正文；同层翻章 / 跳段替换当前记录，回到书架后系统返回不会退回文章）、备份 v2（`annotations`，兼容 v1 备份）。
 
-> 交互与构建调整记录见 [`docs/reader-next.md`](../../docs/reader-next.md)：划线交互、分类命名与页面栈已实现，Vite + Vue 3 + Vant 4 技术栈待实施；当前行为仍以本文为准。
+> 交互与构建演进记录见 [`docs/reader-next.md`](../../docs/reader-next.md)：划线交互、分类命名、页面栈与 Vite + Vue 3 + Ionic Vue 9 迁移均已实现（未引入 Vant 4）。修改 `src/` 后运行 `npm run build`（在包目录）或根目录 `npm run build:reader`，再运行 `npm test`。
 
 ## 宿主模式与协议
 

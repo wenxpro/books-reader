@@ -27,7 +27,7 @@
 
 ## 3. 路由与内容白名单
 
-- `/books-reader/reader/*`：来自 `host-dsh-server/lib/reader-core/`（由 `scripts/sync-core.mjs` 从 `packages/reader-core` 生成），包括 `index.html`、`app.js`、`style.css`、`theme-ios.css`、`host/dsh-base.css`、`host/dsh-final.css`、`host/dsh-embed.js`、`lib/*`、图标、manifest、sw。
+- `/books-reader/reader/*`：来自 `host-dsh-server/lib/reader-core/`（由 `scripts/sync-core.mjs` 从 `packages/reader-core` 生成），包括 `index.html`、`app.js`、`vendor/ionic.css`、`style.css`、`theme-ios.css`、`host/dsh-base.css`、`host/dsh-final.css`、`host/dsh-embed.js`、`lib/*`、图标、manifest、sw。
 - `/books-reader/reader/data/library.json|relations.json`：映射到外置内容目录的清单/关联。
 - `/books-reader/<内容相对路径>`：仅当路径在 `buildContentAllowList(library, manifestPath)` 中才放行（清单/关联、章节原文、白话译文、书页 `links`）。先做安全相对路径检查（`isSafeContentPath`，拒绝 `..`/反斜杠/空字节/查询串），再用 `realpath` 确认目标（含符号链接解析后）仍位于内容目录内；未在清单声明的文件（根 README、`book.json`、`links/` 源数据、`.git/` 等）返回 404。
 - 其它规则：只允许 GET/HEAD（其余 405）；路径穿越 400；非 `/books-reader` 404；`/books-reader`、`/books-reader/`、`/books-reader/reader` 302 到 `READER_ENTRY`；未配置/无效内容目录时入口与数据返回 503。

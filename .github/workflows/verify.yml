@@ -26,6 +26,11 @@ jobs:
       - name: 安装 workspace 依赖
         run: npm ci --no-audit --no-fund
 
+      - name: 构建 reader-core 并校验提交产物一致
+        run: |
+          npm run build:reader
+          git diff --exit-code -- packages/reader-core/app.js packages/reader-core/vendor/ionic.css
+
       - name: 同步 reader-core/契约运行时并校验构建产物
         run: |
           node scripts/sync-core.mjs

@@ -1196,3 +1196,10 @@ html[data-dsh-embed] .noscript {
     font-size: 26px;
   }
 }
+
+/* Ionic IonModal 底部抽屉在 DSH 嵌入下的外观跟随宿主令牌 */
+html[data-dsh-embed][data-ios-theme] ion-modal.sheet-modal {
+  --background: var(--dsw-alias-bg-layer-2);
+  --box-shadow: var(--dsw-shadow-lv3);
+  --ion-color-step-350: var(--line-strong);
+}

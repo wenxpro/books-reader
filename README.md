@@ -10,8 +10,10 @@ books-reader/
 ├── packages/
 │   ├── host-contract/                @wenxpro/books-reader-host-contract
 │   │   └── index.js                  契约 books-reader-host/1：路由、内容清单/白名单、嵌入协议、校验函数
-│   ├── reader-core/                  @wenxpro/books-reader-core
-│   │   ├── index.html / app.js / style.css / theme-ios.css / lib/ / vendor/
+│   ├── reader-core/                  @wenxpro/books-reader-core（Vite 8 + Vue 3 + Ionic Vue 9）
+│   │   ├── src/                      Vue 视图 / 面板组件 / 响应式核心（main.js、App.vue、views/、components/、core/）
+│   │   ├── app.js / vendor/ionic.css Vite 构建产物（固定文件名，随仓库提交；npm run build:reader）
+│   │   ├── index.html / style.css / theme-ios.css / lib/ / vendor/
 │   │   ├── host/                     DSH 嵌入模式：dsh-base.css、dsh-final.css、dsh-embed.js
 │   │   ├── host-manifest.json        宿主模式声明（契约、入口、样式顺序、协议）
 │   │   ├── server.mjs                本地预览 / 局域网静态服务（--content <内容目录>）
@@ -29,7 +31,7 @@ books-reader/
 │   ├── content-authoring.md          内容目录与书稿格式规范（book.json / 章节 / 白话 / links / search-index / 笔记备份）
 │   ├── host-contract.md              契约、路由/白名单、状态 API、嵌入协议
 │   ├── host-seams.md                 DSH 宿主接缝登记（0.1.x 实测记录 + 0.2.0 说明）
-│   └── reader-next.md                设计记录（划线交互、页面栈、Vite + Vue 3 + Vant 4）
+│   └── reader-next.md                演进记录（划线交互、页面栈、Vite + Vue 3 + Ionic 迁移）
 ├── scripts/                          sync-core、validate、precommit、smoke、e2e-host、release 校验
 └── .github/workflows/{verify,release}.yml
 ```
@@ -63,13 +65,19 @@ books-reader/
 ## 阅读功能（reader-core）
 
 - **全文搜索**：`build-data` 同时生成 `<内容目录>/data/search-index.json`；书架页头搜索按钮打开面板，按空格分隔多词 AND 检索全书段落，结果高亮命中词，点击跳到对应章节段落（`?p=`）。
-- **笔记与划线**：原文/对照模式点顶栏「划线」进入划线模式，正文选区后在底部模式条点「划线」或「写笔记」（白话模式禁用并提示）；普通阅读选字不弹划线 UI；模式内保存后退出，可随时「退出划线」；已划线段落普通阅读下可点击编辑/删除；阅读页顶栏「笔记与划线」面板列出当前书条目并可跳转、编辑或删除。
+- **笔记与划线**：原文/对照直接使用系统选区：iPad App 在系统选区菜单里增加「划线 / 写笔记」，Web / PWA / Android 使用底部选区工具条（5 色点直选 + 复制 / 写笔记；白话模式不可用）；5 色纸感高亮与按颜色分类命名（localStorage `books-zh:highlight-color-names`）；点已有高亮可换色（整组同步）、写笔记、复制、删除并撤销；阅读设置页「笔记与划线」（当前书，按颜色筛选 / 跨段合并 / 点卡片跳段），书架顶栏可查看全部书籍；跨段按段落拆条并用 `groupId` 整组关联。
 - **备份与恢复 v2**：备份 JSON 在进度/书签之外包含 `annotations`（按 id 合并，同 id 取较新）；v1 旧备份仍可导入。
 - **DSH 多内容目录切换**：书架视口右下角「内容目录」按钮打开切换面板，列出当前目录、最近使用的目录（最多 5 个）、支持原生目录选择与手动输入路径；切换后通过 DSH 配置写入并自动重载阅读器。
 
-> 交互与构建调整记录见 [`docs/reader-next.md`](docs/reader-next.md)：显式划线模式已实现，Vite + Vue 3 + Vant 4 待实施。
+> 交互与构建演进记录见 [`docs/reader-next.md`](docs/reader-next.md)：划线交互、页面栈与 Vite + Vue 3 + Ionic Vue 9 迁移均已实现（未引入 Vant 4）。
 
 ## 本地预览（独立 Web / 手机）
+
+阅读器界面由 Vite 构建为固定文件 `packages/reader-core/app.js` 与 `vendor/ionic.css`（已随仓库提交）。修改 `packages/reader-core/src/` 后先重新构建：
+
+```sh
+npm run build:reader                      # 或 npm run dev:reader 监听重建
+```
 
 ```sh
 # 在仓库根目录；<content-dir> 为任意外部内容目录
@@ -112,11 +120,11 @@ npm ci --no-audit --no-fund
 sh scripts/precommit.sh          # 加 --clean 强制重装依赖
 ```
 
-`precommit.sh` 步骤（与 `.github/workflows/verify.yml` 一致）：
+`precommit.sh` 步骤（与 `.github/workflows/verify.yml` 一致；CI 额外用 `git diff --exit-code` 校验构建产物已提交且与源码一致）：
 
-1. `sync-core.mjs` + `--check`、`validate-packages.mjs`、`check-release-version.mjs`（统一版本/契约/移动端/发布卫生）；
+1. `npm run build:reader`（Vite 8 构建 `app.js` 与 `vendor/ionic.css`）、`sync-core.mjs` + `--check`、`validate-packages.mjs`、`check-release-version.mjs`（统一版本/契约/移动端/发布卫生）；
 2. `host-contract` 测试（6 项）；
-3. `reader-core` 测试（路由、状态、Markdown、TTS、主题宿主、host-bridge、夹具、移动端构建脚本、本地预览服务共 42 项；设置 `BOOKS_DIR` 时额外运行完整书稿一致性测试 22 项）；
+3. `reader-core` 测试（路由、状态、Markdown、章节渲染、TTS、主题宿主、host-bridge、夹具、移动端构建脚本、本地预览服务共 70 项；设置 `BOOKS_DIR` 时额外运行完整书稿一致性测试）；
 4. `host-dsh-server` 测试（14 项）；
 5. `host-dsh-client` 测试（17 项）；
 6. `scripts/smoke-clean-install.mjs`（`npm pack` 服务端 + 客户端 → 解包运行，校验内置 reader-core/契约、白名单、ETag 304、命令）；
@@ -124,7 +132,7 @@ sh scripts/precommit.sh          # 加 --clean 强制重装依赖
 
 ## 移动端 App（`apps/mobile`）
 
-`scripts/build-web.mjs` 从本仓库 `packages/reader-core` 取阅读器运行时、从外置内容目录取书稿，生成 `apps/mobile/www/`（构建产物不入库）。内容目录通过 `--content` 或 `BOOKS_DIR` 指定：
+`scripts/build-web.mjs` 从本仓库 `packages/reader-core` 取阅读器运行时（使用已构建的 `app.js` 与 `vendor/ionic.css`，修改 `src/` 后先 `npm run build:reader`）、从外置内容目录取书稿，生成 `apps/mobile/www/`（构建产物不入库）。内容目录通过 `--content` 或 `BOOKS_DIR` 指定：
 
 ```sh
 cd apps/mobile
