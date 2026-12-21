@@ -122,6 +122,22 @@ test('selection-menu: 原生菜单动作 / 底部工具条 / 已有划线操作�
   assert.match(app, /rememberHighlightColor\(value\)/)
   assert.match(app, /HIGHLIGHT_LAST_COLOR_KEY/)
   assert.match(app, /data-color="' \+ esc\(normalizeHighlightColor\(hl\.color\)\)/)
+  // 写笔记 / 编辑笔记面板里也能选色（新建等保存生效，编辑已有划线立即整组换色）
+  assert.match(app, /function noteSheetHtml\(quote, note, locationLabel, isExisting, color\)/)
+  assert.match(app, /data-action="note-color"/)
+  const noteColorHandler = app.slice(app.indexOf("if (action === 'note-color')"), app.indexOf("if (action === 'hl-color')"))
+  assert.match(noteColorHandler, /noteEditorState\.color = color/)
+  assert.match(noteColorHandler, /recolorAnnotation\(noteEditorState\.annotationId, color\)/)
+  assert.match(app, /normalizeHighlightColor\(editor\.color \|\| lastHighlightColor\)/)
+  // 删除划线可撤销：整组记录快照恢复
+  assert.match(app, /function restoreDeletedAnnotations\(records\)/)
+  assert.match(app, /已删除整组划线 · 点此撤销/)
+  assert.match(app, /已删除划线 · 点此撤销/)
+  assert.match(app, /已恢复整组划线/)
+  assert.match(app, /已恢复划线/)
+  const removeFn = app.slice(app.indexOf('function removeAnnotationAndRefresh('), app.indexOf('// ---------- 书签 / 备份与恢复'))
+  assert.match(removeFn, /showToast\(group\.length > 1 \? '已删除整组划线 · 点此撤销' : '已删除划线 · 点此撤销'/)
+  assert.match(removeFn, /restoreDeletedAnnotations\(group\)/)
   // 原生选区菜单设置行已移除，页面不再有划线模式入口
   assert.doesNotMatch(app, /set-selection-menu|selection-menu-status|selectionMenu\.setActive|selectionMenu\.setEnabled/)
 })

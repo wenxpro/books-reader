@@ -51,7 +51,7 @@ const tts = (nativeTtsAvailable() ? createNativeSpeechController(ttsOptions) : n
 const selectionMenu = createSelectionMenuController();
 
 const CHAPTER_CACHE = 'books-zh-chapters-v2';
-const READER_BUILD = '2026.12.22b';
+const READER_BUILD = '2026.12.22c';
 const REL_KIND_LABELS = {
   theme: '主题', character: '人物', plot: '情节', commentary: '解读',
   allusion: '典故', textual: '版本', reading: '读法',
@@ -2275,6 +2275,11 @@ function openHighlightActionsSheet(annotationId) {
 }
 
 function noteSheetHtml(quote, note, locationLabel, isExisting, color) {
+  const colorValue = normalizeHighlightColor(color);
+  const colorDots = HIGHLIGHT_COLORS.map(function (id) {
+    return '<button type="button" class="hl-color-dot" data-action="note-color" data-color="' + id +
+      '" aria-label="' + esc(HIGHLIGHT_COLOR_LABELS[id]) + '" aria-pressed="' + (id === colorValue ? 'true' : 'false') + '"></button>';
+  }).join('');
   return '<div class="sheet-backdrop" data-action="close-sheet"></div>' +
     '<section class="sheet sheet--note" role="dialog" aria-modal="true" aria-labelledby="sheet-title">' +
       '<div class="sheet-grab" aria-hidden="true"></div>' +
@@ -2284,7 +2289,11 @@ function noteSheetHtml(quote, note, locationLabel, isExisting, color) {
       '</div>' +
       '<p class="sheet-sub">' + esc(locationLabel) + '</p>' +
       '<div class="sheet-body">' +
-        '<blockquote class="note-quote" data-color="' + esc(normalizeHighlightColor(color)) + '">' + esc(quote) + '</blockquote>' +
+        '<blockquote class="note-quote" data-color="' + esc(colorValue) + '">' + esc(quote) + '</blockquote>' +
+        '<div class="hl-color-row">' +
+          '<span class="hl-color-label">划线颜色</span>' +
+          '<div class="hl-color-picker" role="group" aria-label="划线颜色">' + colorDots + '</div>' +
+        '</div>' +
         '<label class="note-label" for="note-text">笔记</label>' +
         '<textarea id="note-text" class="note-input" rows="4" maxlength="4000" placeholder="写点笔记（可留空，只保留划线）…" aria-label="笔记内容">' + esc(note) + '</textarea>' +
         '<div class="note-actions">' +
@@ -2323,7 +2332,7 @@ function openNoteSheet(selection, annotationId) {
   } else {
     return;
   }
-  noteEditorState = { selection: selection || null, annotationId: annotationId || null };
+  noteEditorState = { selection: selection || null, annotationId: annotationId || null, color: normalizeHighlightColor(quoteColor) };
   clearSelectionState();
   showSheet('note', noteSheetHtml(quote, note, locationLabel, !!existing, quoteColor));
   const ta = document.getElementById('note-text');
@@ -2357,7 +2366,7 @@ function saveNoteFromSheet() {
     }
   } else if (editor.selection) {
     createdNew = !findAnnotationAtSelection(editor.selection);
-    saved = addHighlightFromSelection(editor.selection, note, lastHighlightColor);
+    saved = addHighlightFromSelection(editor.selection, note, normalizeHighlightColor(editor.color || lastHighlightColor));
   }
   if (!saved) { showToast('保存失败，请重新选择文字'); return; }
   noteEditorState = null;
@@ -2369,15 +2378,49 @@ function saveNoteFromSheet() {
   }
 }
 
+// 删除划线后可在 toast 里撤销：恢复整组记录（id / 笔记 / 颜色 / groupId 原样保留）
+function restoreDeletedAnnotations(records) {
+  if (!Array.isArray(records) || !records.length) return;
+  const first = records[0];
+  const sameChapter = !!(readerCtx && readerCtx.bookId === first.bookId && readerCtx.editionId === first.editionId && readerCtx.n === first.chapter);
+  const anchor = sameChapter ? scrollAnchor() : null;
+  let restored = 0;
+  records.forEach(function (rec) {
+    if (!rec || findAnnotation(app.state, rec.id)) return;
+    const a = addAnnotation(app.state, {
+      id: rec.id,
+      bookId: rec.bookId,
+      editionId: rec.editionId,
+      chapter: rec.chapter,
+      paragraph: rec.paragraph,
+      start: rec.start,
+      end: rec.end,
+      exact: rec.exact,
+      note: rec.note,
+      color: rec.color,
+      groupId: rec.groupId,
+      createdAt: rec.createdAt,
+    });
+    if (a) restored++;
+  });
+  if (!restored) return;
+  saveState(app.state);
+  if (sameChapter) rerenderChapterBody(anchor);
+  showToast(restored > 1 ? '已恢复整组划线' : '已恢复划线');
+}
+
 function removeAnnotationAndRefresh(id) {
   const a = findAnnotation(app.state, id);
   if (!a) { closeSheet(); return; }
+  const group = groupAnnotationsFor(a).map(function (x) { return Object.assign({}, x); });
   const sameChapter = !!(readerCtx && readerCtx.bookId === a.bookId && readerCtx.editionId === a.editionId && readerCtx.n === a.chapter);
   const anchor = sameChapter ? scrollAnchor() : null;
   if (removeAnnotationGroup(app.state, id)) {
     saveState(app.state);
     if (sameChapter) rerenderChapterBody(anchor);
-    showToast('已删除划线');
+    showToast(group.length > 1 ? '已删除整组划线 · 点此撤销' : '已删除划线 · 点此撤销', function () {
+      restoreDeletedAnnotations(group);
+    }, 5000);
   }
   noteEditorState = null;
   closeSheet();
@@ -2876,6 +2919,23 @@ function onClick(e) {
       e.preventDefault();
       const id = actionEl.getAttribute('data-hl') || '';
       if (id) openHighlightActionsSheet(id);
+      return;
+    }
+    if (action === 'note-color') {
+      e.preventDefault();
+      const color = normalizeHighlightColor(actionEl.getAttribute('data-color') || '');
+      const sheet = sheetRoot.querySelector('.sheet--note');
+      if (!sheet) return;
+      const quote = sheet.querySelector('.note-quote');
+      if (quote) quote.setAttribute('data-color', color);
+      sheet.querySelectorAll('[data-action="note-color"]').forEach(function (btn) {
+        btn.setAttribute('aria-pressed', btn.getAttribute('data-color') === color ? 'true' : 'false');
+      });
+      if (noteEditorState) {
+        noteEditorState.color = color;
+        // 编辑已有划线：换色立即生效（整组同步，与操作面板一致）；新建笔记则等保存时生效
+        if (noteEditorState.annotationId) recolorAnnotation(noteEditorState.annotationId, color);
+      }
       return;
     }
     if (action === 'hl-color') {
