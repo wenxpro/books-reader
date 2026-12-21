@@ -535,7 +535,7 @@ test('朗读跳过脂批：红楼梦正文可去掉全部【…】批语，金�
 test('PWA 入口文件齐全', async () => {
   const files = [
     'index.html', 'style.css', 'app.js', 'manifest.webmanifest', 'sw.js', 'server.mjs',
-    'lib/router.js', 'lib/state.js', 'lib/markdown.js', 'lib/tts.js', 'lib/tts-native.js', 'lib/host-bridge.js', 'lib/selection-bar.js', 'lib/selection-menu.js',
+    'lib/router.js', 'lib/state.js', 'lib/markdown.js', 'lib/tts.js', 'lib/tts-native.js', 'lib/host-bridge.js', 'lib/selection-bar.js', 'lib/annotation-list.js', 'lib/selection-menu.js',
     'host/dsh-base.css', 'host/dsh-final.css', 'host/dsh-embed.js', 'host-manifest.json', 'theme-ios.css',
     'icon-192.png', 'icon-512.png', 'icon-maskable-512.png', 'apple-touch-icon.png',
   ];

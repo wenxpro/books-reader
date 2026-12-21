@@ -18,6 +18,9 @@ import {
   HIGHLIGHT_COLOR_LABELS, HIGHLIGHT_LAST_COLOR_KEY,
 } from './lib/selection-bar.js';
 import { createSelectionMenuController } from './lib/selection-menu.js';
+import {
+  groupAnnotationsForList, annotationColorCounts, filterAnnotationGroups, formatAnnotationParagraphs,
+} from './lib/annotation-list.js';
 
 const appEl = document.getElementById('app');
 const sheetRoot = document.getElementById('sheet-root');
@@ -51,7 +54,7 @@ const tts = (nativeTtsAvailable() ? createNativeSpeechController(ttsOptions) : n
 const selectionMenu = createSelectionMenuController();
 
 const CHAPTER_CACHE = 'books-zh-chapters-v2';
-const READER_BUILD = '2026.12.22c';
+const READER_BUILD = '2026.12.22d';
 const REL_KIND_LABELS = {
   theme: '主题', character: '人物', plot: '情节', commentary: '解读',
   allusion: '典故', textual: '版本', reading: '读法',
@@ -85,6 +88,7 @@ let pendingSelectionClearTimer = 0;
 let selectionBarEl = null;
 let selectionBarGuardUntil = 0; // 点选区工具条按钮的宽限期：系统收起选区时不清掉待保存选区
 let lastHighlightColor = readLastHighlightColor(); // 原生菜单「划线」与写笔记使用的默认色（记住上次用色）
+let annotationFilter = 'all'; // 笔记与划线列表的颜色筛选（'all' 或 5 色 id）
 // 屏幕顶部正在读的位置：段落下标 + 在该段内的相对位置；换文字版本、横竖屏切换时用它重新定位
 let viewAnchor = { p: 0, fraction: 0 };
 const VIEW_TOP_SAFE = 72;
@@ -1514,6 +1518,7 @@ function settingsSheetHtml() {
   const s = app.state.settings;
   const hasPlain = !!(readerCtx && readerCtx.plainParagraphs && readerCtx.plainParagraphs.length);
   const modeNow = effectiveTextMode(readerCtx ? readerCtx.plainParagraphs : null);
+  const annotationCount = currentBookAnnotationGroups().length;
   function seg(action, value, label, active) {
     return '<button type="button" class="seg-btn" data-action="' + action + '" data-value="' + value + '" aria-pressed="' + (active ? 'true' : 'false') + '">' + label + '</button>';
   }
@@ -1584,6 +1589,10 @@ function settingsSheetHtml() {
         '</div>' +
         '</div>' +
         '<div class="settings-group settings-group--gap">' +
+          '<button type="button" class="setting-row setting-row--action" data-action="open-annotations" aria-haspopup="dialog">' +
+            '<span class="setting-label">笔记与划线</span>' +
+            '<span class="setting-row-value">' + (annotationCount > 0 ? '共 ' + annotationCount + ' 条' : '暂无') + '</span>' +
+          '</button>' +
           '<button type="button" class="setting-row setting-row--action" data-action="backup" aria-haspopup="dialog">' +
             '<span class="setting-label">备份与恢复</span>' +
             '<span class="setting-row-value">导出 / 导入</span>' +
@@ -1601,6 +1610,83 @@ function openSettingsSheet() {
   showSheet('settings', settingsSheetHtml());
   refreshVoiceSelect();
   if (tts.isNative && typeof tts.refreshVoices === 'function') tts.refreshVoices();
+}
+
+// ---------- 笔记与划线列表（按颜色筛选 / 跳转正文） ----------
+
+function currentBookAnnotationGroups() {
+  const bookId = readerCtx ? readerCtx.bookId : (app.state.last && app.state.last.bookId);
+  if (!bookId) return [];
+  return groupAnnotationsForList(listAnnotations(app.state, bookId));
+}
+
+function openAnnotationsSheet() {
+  if (!readerCtx) return;
+  annotationFilter = 'all';
+  showSheet('annotations', annotationsSheetHtml());
+}
+
+function annotationsSheetHtml() {
+  const book = readerCtx ? findBook(readerCtx.bookId) : null;
+  const groups = currentBookAnnotationGroups();
+  const counts = annotationColorCounts(groups);
+  if (annotationFilter !== 'all' && !HIGHLIGHT_COLORS.includes(annotationFilter)) annotationFilter = 'all';
+  const filtered = filterAnnotationGroups(groups, annotationFilter);
+  const chips = [];
+  chips.push('<button type="button" class="ann-filter' + (annotationFilter === 'all' ? ' is-active' : '') +
+    '" data-action="annotation-filter" data-color="all" aria-pressed="' + (annotationFilter === 'all' ? 'true' : 'false') + '">' +
+    '<span class="ann-filter-label">全部</span><span class="ann-filter-count">' + counts.all + '</span></button>');
+  HIGHLIGHT_COLORS.forEach(function (id) {
+    const active = annotationFilter === id;
+    const empty = !counts[id];
+    chips.push('<button type="button" class="ann-filter ann-filter--color' + (active ? ' is-active' : '') + (empty ? ' is-empty' : '') +
+      '" data-action="annotation-filter" data-color="' + id + '" aria-pressed="' + (active ? 'true' : 'false') + '">' +
+      '<span class="ann-filter-dot" data-color="' + id + '"></span>' +
+      '<span class="ann-filter-label">' + esc(HIGHLIGHT_COLOR_LABELS[id]) + '</span>' +
+      '<span class="ann-filter-count">' + counts[id] + '</span></button>');
+  });
+  const rows = filtered.map(function (g) {
+    const b = findBook(g.bookId) || book;
+    const e = b ? findEdition(b, g.editionId) : null;
+    const c = e ? e.chapters.find(function (x) { return x.n === g.chapter; }) : null;
+    const metaParts = [
+      e ? e.name : g.editionId,
+      c ? c.label + '　' + c.name : ('第 ' + g.chapter + ' ' + (b ? bookUnit(b) : '章')),
+      formatAnnotationParagraphs(g.paragraph, g.paragraphEnd),
+    ].filter(Boolean);
+    return '<li class="ann-item">' +
+      '<a class="ann-card" href="' + readHash(g.bookId, g.editionId, g.chapter, g.paragraph) + '" data-ann-id="' + esc(g.id) + '" data-color="' + esc(g.color) + '">' +
+        '<span class="ann-dot" data-color="' + esc(g.color) + '" aria-hidden="true"></span>' +
+        '<span class="ann-main">' +
+          '<span class="ann-meta">' + esc(metaParts.join(' · ')) + '</span>' +
+          '<span class="ann-quote" data-color="' + esc(g.color) + '">' + esc(g.exact) + '</span>' +
+          (g.note ? '<span class="ann-note">' + esc(g.note) + '</span>' : '') +
+        '</span>' +
+        '<span class="ann-chevron" aria-hidden="true">' + icon('chevron') + '</span>' +
+      '</a>' +
+    '</li>';
+  }).join('');
+  let body = '';
+  if (!groups.length) {
+    body = '<p class="ann-empty">还没有划线或笔记。在正文选中文字后，点「划线」或「写笔记」。</p>';
+  } else if (!filtered.length) {
+    body = '<p class="ann-empty">这个颜色还没有划线，换一个颜色看看。</p>';
+  } else {
+    body = '<ol class="ann-list">' + rows + '</ol>';
+  }
+  return '<div class="sheet-backdrop" data-action="close-sheet"></div>' +
+    '<section class="sheet sheet--annotations" role="dialog" aria-modal="true" aria-labelledby="sheet-title">' +
+      '<div class="sheet-grab" aria-hidden="true"></div>' +
+      '<div class="sheet-head">' +
+        '<h2 id="sheet-title">笔记与划线</h2>' +
+        '<button type="button" class="icon-btn" data-action="close-sheet" aria-label="关闭笔记与划线">' + icon('close') + '</button>' +
+      '</div>' +
+      '<p class="sheet-sub">' + esc(book ? book.title : '') + ' · 共 ' + groups.length + ' 条</p>' +
+      '<div class="sheet-body">' +
+        (groups.length ? '<div class="ann-filters" role="group" aria-label="按颜色筛选">' + chips.join('') + '</div>' : '') +
+        body +
+      '</div>' +
+    '</section>';
 }
 
 // ---------- 全文搜索 ----------
@@ -2975,6 +3061,13 @@ function onClick(e) {
       return;
     }
     if (action === 'settings') { e.preventDefault(); openSettingsSheet(); return; }
+    if (action === 'open-annotations') { e.preventDefault(); openAnnotationsSheet(); return; }
+    if (action === 'annotation-filter') {
+      e.preventDefault();
+      annotationFilter = actionEl.getAttribute('data-color') || 'all';
+      showSheet('annotations', annotationsSheetHtml());
+      return;
+    }
     if (action === 'toc') { e.preventDefault(); openTocSheet(); return; }
     if (action === 'bookmarks') { e.preventDefault(); openBookmarksSheet(); return; }
     if (action === 'add-bookmark') { e.preventDefault(); addCurrentBookmark(); return; }
