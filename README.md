@@ -124,7 +124,7 @@ sh scripts/precommit.sh          # 加 --clean 强制重装依赖
 
 1. `npm run build:reader`（Vite 8 构建 `app.js` 与 `vendor/ionic.css`）、`sync-core.mjs` + `--check`、`validate-packages.mjs`、`check-release-version.mjs`（统一版本/契约/移动端/发布卫生）；
 2. `host-contract` 测试（6 项）；
-3. `reader-core` 测试（路由、状态、Markdown、章节渲染、TTS、主题宿主、host-bridge、夹具、移动端构建脚本、本地预览服务共 70 项；设置 `BOOKS_DIR` 时额外运行完整书稿一致性测试）；
+3. `reader-core` 测试（路由、状态、Markdown、章节渲染、TTS、主题宿主、host-bridge、夹具、移动端构建脚本、本地预览服务共 72 项；设置 `BOOKS_DIR` 时额外运行完整书稿一致性测试）；
 4. `host-dsh-server` 测试（14 项）；
 5. `host-dsh-client` 测试（17 项）；
 6. `scripts/smoke-clean-install.mjs`（`npm pack` 服务端 + 客户端 → 解包运行，校验内置 reader-core/契约、白名单、ETag 304、命令）；

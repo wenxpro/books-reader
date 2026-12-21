@@ -121,7 +121,7 @@
 
 - 已完成：划线交互（§1，`2026.12.22e`）、页面栈（§4，`2026.12.22f`）、Vite + Vue 3 + Ionic Vue 9 全量迁移（§2 / §3，`2026.12.22g`，未引入 Vant 4）。
 - 测试基线：
-  - 单测 `node --test packages/reader-core/test/*.test.mjs`：70 项通过（含新增 `chapter-render.test.mjs` 4 项；未设置 `BOOKS_DIR` 时完整书稿测试跳过）；
+  - 单测 `node --test packages/reader-core/test/*.test.mjs`：72 项通过（含新增 `chapter-render.test.mjs` 4 项；未设置 `BOOKS_DIR` 时完整书稿测试跳过）；
   - `sh scripts/precommit.sh`（构建 + sync-core + 四包契约/服务端/客户端/烟测 + 产物一致）通过；
   - Playwright WebKit 回归：原有 79 + 22 + 21 项与页面栈 28 项（适配 IonModal 选择器与动画等待）通过；新增 `/tmp/test_ionic_extra.py` 52 项（设置页 / 书签 / 键盘翻章 / 书页版本与目录 / 缓存按钮 / 搜索 / 关联气泡 / 备份 v1+v2 / 390 移动端布局）通过；`/tmp/test_tts_fake.py` 10 项（假 SpeechSynthesis：朗读条、语速菜单、暂停继续、上下段、停止、读完自动连播下一章并续播）通过；原生 TTS 与多关联气泡用桩验证通过。
   - 真机：`2026.12.22g` 已构建、安装并启动到 iPad（见 `.notes/ios-device/README.md`）。
