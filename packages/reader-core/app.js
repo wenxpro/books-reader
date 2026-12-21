@@ -47,7 +47,7 @@ const tts = (nativeTtsAvailable() ? createNativeSpeechController(ttsOptions) : n
 const selectionMenu = createSelectionMenuController();
 
 const CHAPTER_CACHE = 'books-zh-chapters-v2';
-const READER_BUILD = '2026.12.20b';
+const READER_BUILD = '2026.12.20c';
 const REL_KIND_LABELS = {
   theme: '主题', character: '人物', plot: '情节', commentary: '解读',
   allusion: '典故', textual: '版本', reading: '读法',
@@ -205,6 +205,7 @@ function refreshSettingsSheet() {
     ['set-font', s.fontFamily],
     ['set-text-mode', effectiveTextMode(readerCtx ? readerCtx.plainParagraphs : null)],
     ['set-tts-rate', String(s.ttsRate)],
+    ['set-selection-menu', selectionMenu.isEnabled() ? 'on' : 'off'],
   ];
   map.forEach(function (pair) {
     sheetRoot.querySelectorAll('[data-action="' + pair[0] + '"]').forEach(function (b) {
@@ -1517,6 +1518,19 @@ function settingsSheetHtml() {
   function seg(action, value, label, active) {
     return '<button type="button" class="seg-btn" data-action="' + action + '" data-value="' + value + '" aria-pressed="' + (active ? 'true' : 'false') + '">' + label + '</button>';
   }
+  // 仅原生 App（iPad 的 SelectionMenu 插件）提供：可手动关闭原生屏蔽作为回退开关。
+  const selectionMenuRow = selectionMenu.isNative
+    ? '<div class="settings-group settings-group--gap">' +
+        '<div class="setting-row">' +
+          '<span class="setting-label">划线系统菜单</span>' +
+          '<div class="segmented" role="group" aria-label="划线模式内的系统选区菜单">' +
+            seg('set-selection-menu', 'on', '屏蔽', selectionMenu.isEnabled()) +
+            seg('set-selection-menu', 'off', '保留', !selectionMenu.isEnabled()) +
+          '</div>' +
+        '</div>' +
+        '<p class="setting-hint" id="selection-menu-status" role="status" aria-live="polite">屏蔽：选字时不弹系统拷贝 / 查询菜单，只保留选区手柄</p>' +
+      '</div>'
+    : '';
   return '<div class="sheet-backdrop" data-action="close-sheet"></div>' +
     '<section class="sheet sheet--settings" role="dialog" aria-modal="true" aria-labelledby="sheet-title">' +
       '<div class="sheet-grab" aria-hidden="true"></div>' +
@@ -1583,6 +1597,7 @@ function settingsSheetHtml() {
           '</div>' +
         '</div>' +
         '</div>' +
+        selectionMenuRow +
         '<div class="settings-group settings-group--gap">' +
           '<button type="button" class="setting-row setting-row--action" data-action="backup" aria-haspopup="dialog">' +
             '<span class="setting-label">备份与恢复</span>' +
@@ -1601,6 +1616,27 @@ function openSettingsSheet() {
   showSheet('settings', settingsSheetHtml());
   refreshVoiceSelect();
   if (tts.isNative && typeof tts.refreshVoices === 'function') tts.refreshVoices();
+  refreshSelectionMenuStatus();
+}
+
+// 设置面板里的原生选区菜单自检结果（仅原生 App 有这一行）
+function refreshSelectionMenuStatus() {
+  if (sheetKind !== 'settings' || !selectionMenu.isNative) return;
+  const el = document.getElementById('selection-menu-status');
+  if (!el) return;
+  if (!selectionMenu.isEnabled()) {
+    el.textContent = '当前保留系统菜单（划线模式内仍可用系统拷贝 / 查询）';
+    return;
+  }
+  el.textContent = '正在检查原生屏蔽状态…';
+  selectionMenu.getStatus().then(function (st) {
+    if (sheetKind !== 'settings') return;
+    const cur = document.getElementById('selection-menu-status');
+    if (!cur) return;
+    if (!st) { cur.textContent = '原生屏蔽状态未知（App 版本较旧，建议更新）'; return; }
+    if (st.installed) cur.textContent = '原生屏蔽已生效 · 选字时不弹系统菜单，选区手柄保留';
+    else cur.textContent = '原生屏蔽未生效' + (st.error ? '：' + st.error : '') + '（系统菜单仍会出现）';
+  });
 }
 
 // ---------- 全文搜索 ----------
@@ -1741,6 +1777,7 @@ function ensureMarkBar() {
     '</div>' +
     '<div class="mark-bar-actions">' +
       '<button type="button" class="mark-btn mark-btn--exit" data-action="mark-exit">退出划线</button>' +
+      '<button type="button" class="mark-btn" data-action="mark-copy" disabled>复制</button>' +
       '<button type="button" class="mark-btn" data-action="hl-note" disabled>写笔记</button>' +
       '<button type="button" class="mark-btn mark-btn--primary" data-action="hl-only" disabled>划线</button>' +
     '</div>';
@@ -1790,8 +1827,10 @@ function renderMarkBar(flags) {
   bar.classList.toggle('is-invalid', state.kind === 'invalid');
   const status = document.getElementById('mark-bar-status');
   if (status) status.textContent = state.text;
+  const copyBtn = bar.querySelector('[data-action="mark-copy"]');
   const noteBtn = bar.querySelector('[data-action="hl-note"]');
   const markBtn = bar.querySelector('[data-action="hl-only"]');
+  if (copyBtn) copyBtn.disabled = !state.canMark;
   if (noteBtn) noteBtn.disabled = !state.canNote;
   if (markBtn) markBtn.disabled = !state.canMark;
 }
@@ -1940,13 +1979,29 @@ function onSelectionChange() {
   scheduleMarkSync(70);
 }
 
+function findAnnotationAtSelection(sel) {
+  if (!readerCtx || !sel) return null;
+  return listAnnotations(app.state, readerCtx.bookId, readerCtx.editionId).find(function (a) {
+    return a.chapter === readerCtx.n && a.paragraph === sel.paragraph && a.start === sel.start && a.end === sel.end;
+  }) || null;
+}
+
+// 新划线保存后的「撤销」：只删掉刚创建的那一条，不关任何面板、不改当前模式。
+function undoNewAnnotation(id) {
+  const a = findAnnotation(app.state, id);
+  if (!a) return;
+  const sameChapter = !!(readerCtx && readerCtx.bookId === a.bookId && readerCtx.editionId === a.editionId && readerCtx.n === a.chapter);
+  const anchor = sameChapter ? scrollAnchor() : null;
+  if (!removeAnnotation(app.state, id)) return;
+  saveState(app.state);
+  if (sameChapter) rerenderChapterBody(anchor);
+  showToast('已撤销划线');
+}
+
 function addHighlightFromSelection(sel, note) {
   if (!readerCtx || !sel) return null;
   const anchor = scrollAnchor();
-  const list = listAnnotations(app.state, readerCtx.bookId, readerCtx.editionId);
-  const existing = list.find(function (a) {
-    return a.chapter === readerCtx.n && a.paragraph === sel.paragraph && a.start === sel.start && a.end === sel.end;
-  });
+  const existing = findAnnotationAtSelection(sel);
   let a = null;
   if (existing) {
     a = setAnnotationNote(app.state, existing.id, note || existing.note || '');
@@ -2031,6 +2086,7 @@ function saveNoteFromSheet() {
   const note = ta ? ta.value : '';
   const editor = noteEditorState;
   let saved = null;
+  let createdNew = false;
   if (editor.annotationId) {
     const existing = findAnnotation(app.state, editor.annotationId);
     if (!existing) { showToast('没有找到这条划线'); closeSheet(); return; }
@@ -2041,6 +2097,7 @@ function saveNoteFromSheet() {
       rerenderChapterBody(anchor);
     }
   } else if (editor.selection) {
+    createdNew = !findAnnotationAtSelection(editor.selection);
     saved = addHighlightFromSelection(editor.selection, note);
   }
   if (!saved) { showToast('保存失败，请重新选择文字'); return; }
@@ -2052,7 +2109,11 @@ function saveNoteFromSheet() {
   } else {
     closeSheet();
   }
-  showToast(saved.note ? '笔记已保存' : (editor.annotationId ? '已清除笔记（保留划线）' : '已划线 · 可在「笔记与划线」中查看'));
+  if (createdNew) {
+    showToast(saved.note ? '笔记已保存 · 点此撤销' : '已划线 · 点此撤销', function () { undoNewAnnotation(saved.id); }, 5000);
+  } else {
+    showToast(saved.note ? '笔记已保存' : (editor.annotationId ? '已清除笔记（保留划线）' : '已划线 · 可在「笔记与划线」中查看'));
+  }
 }
 
 function removeAnnotationAndRefresh(id, target) {
@@ -2288,18 +2349,27 @@ function copyTextFallback(text) {
   }
 }
 
-function copyBackup() {
-  const text = backupJsonText();
-  const done = function () { showToast('已复制备份文本'); };
-  const failed = function () {
-    if (copyTextFallback(text)) done();
-    else showToast('复制失败，请改用导出备份文件');
+// 统一剪贴板写入：优先异步 Clipboard API，失败或无 API 时退回 execCommand('copy')。
+function copyTextToClipboard(text, done, failed) {
+  const onDone = typeof done === 'function' ? done : function () {};
+  const onFailed = typeof failed === 'function' ? failed : function () {};
+  const fallback = function () {
+    if (copyTextFallback(text)) onDone();
+    else onFailed();
   };
   if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
-    navigator.clipboard.writeText(text).then(done).catch(failed);
+    navigator.clipboard.writeText(text).then(onDone).catch(fallback);
   } else {
-    failed();
+    fallback();
   }
+}
+
+function copyBackup() {
+  copyTextToClipboard(
+    backupJsonText(),
+    function () { showToast('已复制备份文本'); },
+    function () { showToast('复制失败，请改用导出备份文件'); }
+  );
 }
 
 function importBackupText(text) {
@@ -2589,6 +2659,17 @@ function onClick(e) {
       exitMarkMode();
       return;
     }
+    if (action === 'mark-copy') {
+      e.preventDefault();
+      // 复制只是辅助操作：不退出划线模式，方便复制一句后继续划下一句
+      if (!markMode || !pendingSelection) return;
+      copyTextToClipboard(
+        pendingSelection.exact,
+        function () { showToast('已复制所选文字'); },
+        function () { showToast('复制失败，请重试'); }
+      );
+      return;
+    }
     if (action === 'open-note') {
       if (markMode) return; // 划线模式内只响应选区，避免选字时误触已有划线
       e.preventDefault();
@@ -2600,17 +2681,19 @@ function onClick(e) {
       e.preventDefault();
       if (!markMode || !readerCtx || !pendingSelection) return;
       const sel = pendingSelection;
-      const existing = listAnnotations(app.state, readerCtx.bookId, readerCtx.editionId).find(function (a) {
-        return a.chapter === readerCtx.n && a.paragraph === sel.paragraph && a.start === sel.start && a.end === sel.end;
-      });
+      const existing = findAnnotationAtSelection(sel);
       if (existing) {
         exitMarkMode();
-        showToast('这段文字已经划线');
+        showToast('这段文字已经划线 · 点此查看', function () {
+          openNoteSheet(null, existing.id, 'reader');
+        }, 5000);
         return;
       }
       const a = addHighlightFromSelection(sel, '');
       exitMarkMode();
-      if (a) showToast('已划线 · 可在「笔记与划线」中查看');
+      if (a) {
+        showToast('已划线 · 点此撤销', function () { undoNewAnnotation(a.id); }, 5000);
+      }
       return;
     }
     if (action === 'hl-note') {
@@ -2725,6 +2808,15 @@ function onClick(e) {
       return;
     }
     if (action === 'set-text-mode') { e.preventDefault(); setTextMode(actionEl.getAttribute('data-value')); return; }
+    if (action === 'set-selection-menu') {
+      e.preventDefault();
+      const on = actionEl.getAttribute('data-value') !== 'off';
+      selectionMenu.setEnabled(on);
+      if (markMode) selectionMenu.setActive(on);
+      refreshSettingsSheet();
+      refreshSelectionMenuStatus();
+      return;
+    }
     if (action === 'toggle-read') {
       if (!readerCtx) return;
       const unit = readerUnit();

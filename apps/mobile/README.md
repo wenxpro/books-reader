@@ -42,6 +42,8 @@ iPadOS 16+ 的选区菜单（拷贝 / 查询 / 翻译 / 分享）由 WKWebView �
 - 保持输入框 / 文本域的粘贴、全选菜单不变；
 - 退出划线模式立即恢复原生菜单；普通阅读完全不受影响。
 
+设置页（仅原生 App、且插件可用时）提供「划线系统菜单：屏蔽 / 保留」开关，偏好存在 localStorage `books-zh:selection-menu`（不写入阅读状态、不随备份导入导出）；选「保留」后即使插件可用也不再屏蔽，便于 iOS 升级导致拦截异常时手动回退。设置页同时显示原生自检结果（插件 `getStatus` 返回安装与各入口替换是否成功）；旧版 App 没有 `getStatus` 时显示「状态未知」。插件实现上用 `class_replaceMethod` 只替换 `WKContentView` 自身方法，不会误改继承自 `UIResponder` 的实现；`presentEditMenu(with:)` 仍只在划线模式且非可编辑内容时拦截。
+
 独立 Web / PWA 没有这层原生能力，系统菜单照常出现（划线模式条仍可与系统菜单一起使用）。Android 原生壳暂未接入该插件。
 
 ## 构建前置

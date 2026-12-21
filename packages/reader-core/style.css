@@ -1852,6 +1852,13 @@ html.sheet-open .toast {
   color: var(--ink-muted);
 }
 
+.setting-hint {
+  margin: 8px 6px 2px;
+  font-size: 11.5px;
+  line-height: 1.5;
+  color: var(--ink-muted);
+}
+
 /* 设置分组（浅色 / 纯白 / 深色由 iOS 主题令牌承载分组卡片，这里给基础布局） */
 .settings-group + .settings-group,
 .settings-group--gap {
@@ -3738,14 +3745,14 @@ html.sheet-open .mark-bar {
 .mark-bar-actions {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 5px;
 }
 .mark-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   min-height: 40px;
-  padding: 0 14px;
+  padding: 0 12px;
   border-radius: 999px;
   background: var(--surface-2);
   color: var(--ink);
@@ -3767,7 +3774,7 @@ html.sheet-open .mark-bar {
 }
 .mark-btn--exit {
   margin-right: auto;
-  padding: 0 10px;
+  padding: 0 8px;
   background: transparent;
   color: var(--ink-soft);
   font-weight: 550;
