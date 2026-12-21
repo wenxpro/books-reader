@@ -124,6 +124,11 @@ test('selection-menu: 原生插件只增强菜单，不再屏蔽系统项', () =
   assert.match(swift, /custom \+ existing/)
   assert.match(swift, /__selectionMenuAction/)
   assert.match(swift, /isEditableContext/)
+  // iOS 26+ 走 UIMenuBuilder 入口；不能只挂旧版 UIEditMenuInteraction 委托方法
+  assert.match(swift, /buildMenuForWebViewWithBuilder:/)
+  assert.match(swift, /as\? UIMenuBuilder/)
+  assert.match(swift, /UIMenu\(title: "", options: \[\.displayInline\], children: custom\)/)
+  assert.match(swift, /insertChild\(inline, atStartOfMenu: \.root\)/)
   assert.doesNotMatch(swift, /return UIMenu\(title: "", children: \[\]\)/)
   assert.doesNotMatch(swift, /presentEditMenuWithConfiguration/)
   assert.doesNotMatch(swift, /canPerformAction\(_:withSender:\)/)

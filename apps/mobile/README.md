@@ -44,7 +44,12 @@ iPadOS 16+ 的选区菜单（拷贝 / 查询 / 翻译 / 分享）由 WKWebView �
 - 白话模式由网页端调用 `setActionsEnabled(false)`，不显示划线动作；
 - 不再屏蔽或替换系统菜单，也没有划线模式、顶栏划线入口或设置开关。
 
-插件替换 `WKContentView.editMenuInteraction(_:menuForConfiguration:suggestedActions:)`，用 `class_replaceMethod` 只作用于 `WKContentView` 自身，不误改 `UIResponder` 基类；`getStatus` 返回 `installed / actionsEnabled / error`。网页端启动时查询 `hasNativeMenu()`：为 true 时走系统菜单，为 false（旧系统、方法未找到、旧版插件）时自动回退底部的正文选区工具条。
+插件同时接两套 `WKContentView` 菜单构建入口（`class_replaceMethod` 只作用于 `WKContentView` 自身，不误改 `UIResponder` 基类）：
+
+- iOS 16–25：`editMenuInteraction(_:menuForConfiguration:suggestedActions:)`，在系统建议动作前追加两个 `UIAction`；
+- iOS 26+（含 iPadOS 27）：`buildMenuForWebViewWithBuilder:`，用 `UIMenu(options: [.displayInline])` 插入 `UIMenuBuilder` 的 `.root` 最前面（新系统上旧的 `editMenuInteraction:` 委托方法已不存在）。
+
+`getStatus` 返回 `installed / editMenu / menuBuilder / actionsEnabled / error`。网页端启动时查询 `hasNativeMenu()`：为 true 时走系统菜单，为 false（旧系统、方法未找到、旧版插件）时自动回退底部的正文选区工具条。
 
 独立 Web / PWA / Android 原生壳没有这层原生菜单能力（Android 暂未接入插件），正文选区后显示底部固定工具条（复制 / 写笔记 / 划线）；点已有高亮弹出操作面板（写笔记 / 复制 / 删除划线）。详情见 `docs/reader-next.md` §1 与 `packages/reader-core/lib/selection-bar.js`。
 

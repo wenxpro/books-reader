@@ -14,7 +14,9 @@
 
 1. **普通阅读直接选字**：长按 / 拖动系统选区与手柄，不再需要先进入任何模式；跨段由系统选区自然支持。
 2. **iPad App（原生选区菜单）**：
-   - `SelectionMenuPlugin.swift` 替换 `WKContentView.editMenuInteraction(_:menuForConfiguration:suggestedActions:)`，在系统建议菜单（拷贝 / 查询 / 翻译 / 分享）前插入两个 `UIAction`：「划线」「写笔记」；保留全部系统项；
+   - `SelectionMenuPlugin.swift` 同时接两套 `WKContentView` 菜单构建入口，保留原始实现并在系统菜单（拷贝 / 查询 / 翻译 / 分享）前插入两个 `UIAction`：「划线」「写笔记」：
+     - iOS 16–25：`editMenuInteraction(_:menuForConfiguration:suggestedActions:)`，在原 `suggestedActions` 前追加；
+     - iOS 26+（含 iPadOS 27）：`buildMenuForWebViewWithBuilder:`，用 `UIMenu(options: [.displayInline])` 把两个动作插到 `UIMenuBuilder` 的 `.root` 最前面（旧委托方法在新系统上已不存在，只挂旧入口会 `installed=false`）；
    - 动作通过 `window.__selectionMenuAction('highlight' | 'note')` 回调网页端；网页端 `pendingSelection` 在选区收起后保留约 800ms，确保系统菜单点击能命中选区快照；
    - 输入框 / 文本域保持系统原生粘贴 / 全选菜单，不插入自定义项；
    - 白话模式下 JS 调用 `setActionsEnabled(false)`，原生菜单不插入划线动作；直接触发动作时提示「白话模式不支持划线，请先切换到原文或对照」；
