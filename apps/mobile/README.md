@@ -51,7 +51,7 @@ iPadOS 16+ 的选区菜单（拷贝 / 查询 / 翻译 / 分享）由 WKWebView �
 
 `getStatus` 返回 `installed / editMenu / menuBuilder / actionsEnabled / error`。网页端启动时查询 `hasNativeMenu()`：为 true 时走系统菜单，为 false（旧系统、方法未找到、旧版插件）时自动回退底部的正文选区工具条。
 
-独立 Web / PWA / Android 原生壳没有这层原生菜单能力（Android 暂未接入插件），正文选区后显示底部固定工具条（复制 / 写笔记 / 划线）；点已有高亮弹出操作面板（写笔记 / 复制 / 删除划线）。详情见 `docs/reader-next.md` §1 与 `packages/reader-core/lib/selection-bar.js`。
+独立 Web / PWA / Android 原生壳没有这层原生菜单能力（Android 暂未接入插件），正文选区后显示底部固定工具条（5 个色点 + 复制 / 写笔记）；点已有高亮弹出操作面板（写笔记 / 复制 / 删除划线）。详情见 `docs/reader-next.md` §1 与 `packages/reader-core/src/components/SelectionBar.vue`、`packages/reader-core/lib/selection-bar.js`。
 
 ## 构建前置
 
@@ -102,4 +102,4 @@ adb install -r android/app/build/outputs/apk/debug/app-debug.apk
 
 - **iOS / iPadOS**：`Info.plist` 已加 `UIBackgroundModes: audio`；`NativeTtsPlugin` 启动时把 `AVAudioSession` 设为 `.playback` / `.spokenAudio` 并激活；没有额外的运行时权限弹窗；App Store 审核时说明「听书 / 无障碍朗读」用途。部署目标 iOS 15.0（Xcode 27 模拟器 SDK 的最低要求）。
 - **Android**：Manifest 已声明 `FOREGROUND_SERVICE`、`FOREGROUND_SERVICE_MEDIA_PLAYBACK`（Android 14+ 必需）、`POST_NOTIFICATIONS`、`WAKE_LOCK`，以及 `NativeTtsService` 的 `foregroundServiceType="mediaPlayback"`。Android 13+ 第一次开始朗读时会请求通知权限（拒绝也不影响朗读，只是看不到通知栏/锁屏控制）。部分机型需在系统设置里安装中文 TTS 语音包（Google 语音服务或厂商引擎）。
-- 版本号：`apps/mobile/ios/App/App.xcodeproj` 的 `MARKETING_VERSION` 与 Android `versionName` 目前均为初始值 `1.0`，发版前自行递增。
+- 版本号：`apps/mobile/package.json`、`package-lock.json`、iOS `MARKETING_VERSION` 与 Android `versionName` 与根 `package.json` 统一（当前 `0.2.0`），由 `scripts/validate-packages.mjs` 校验一致；发版时随四个 npm 包一起递增。`.github/workflows/release.yml` 只打包/发布四个 npm 包，不构建原生 App；发版后仍需在本机按上面的命令重新 `build:web` + `cap sync` 并用 Xcode / Android 工具链签名打包。

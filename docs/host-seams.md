@@ -1,6 +1,6 @@
 # 宿主接缝登记（dsh@0.2.2-rc.5）
 
-> **0.2.0 monorepo 说明**：本文件保留 DSH 宿主接缝与 0.1.x 实测记录。0.2.0 起阅读器内置在 `packages/reader-core`，`index.html` 直接按 `host/dsh-base.css → theme-ios.css → host/dsh-final.css` 加载，不再由服务端注入主题桥或拼装 `dsh-theme.css`；本表登记的宿主接缝（`webServer.register`、`commands`、slots、`configForms`、`uiWorkspace.pickDirectory`、`--dsw-*` 令牌等）仍然适用。当前契约与协议见 [host-contract.md](host-contract.md)。
+> **0.2.0 monorepo 说明**：本文件保留 DSH 宿主接缝与 0.1.x 实测记录。0.2.0 起阅读器内置在 `packages/reader-core`，`index.html` 直接按 `host/dsh-base.css → theme-ios.css → host/dsh-final.css` 加载，不再由服务端注入主题桥或拼装 `dsh-theme.css`；本表登记的宿主接缝（`webServer.register`、`commands`、slots、`configForms`、`uiWorkspace.pickDirectory`、`--dsw-*` 令牌等）仍然适用。下表「用途 / 契约要点」与下方「已实测」中涉及的 `embed/` 虚拟提供、服务端拼装 `dsh-theme.css` 等实现细节均属 0.1.x 期记录，仅作宿主接缝锚点参考；0.2.0 当前实现与验证口径见 [host-contract.md](host-contract.md)、[reader-next.md](reader-next.md) 与 [README](../README.md)。
 
 > 核对日期：2026-12-18，安装版 `~/.dsh/profiles/node_modules/@deepseek-ai/*`（0.2.2-rc.5）；客户端配置表单 / 目录选择器相关接缝在桌面端 0.3.0-rc.3 的 `app.asar` 中复核并实测。
 > 宿主仍处于 rc 迭代，升级 DSH 前按本表逐项复核。
@@ -44,4 +44,4 @@
 - **0.1.4 嵌入外观统一 iOS 风格（Desktop DSH 0.3.0-rc.3，Playwright CDP 实测）**：`embed/dsh-theme.css` 改为与 books-zh 独立 Web / PWA / 原生 App 相同的 iOS 风格（分组背景与白色卡片、毛玻璃导航、系统蓝、iOS 分组设置列表与音色行内选择），按宿主 Light/Dark 实时切换；嵌入时隐藏主题选择行与 PWA 离线入口，书架、阅读页、设置/目录对话框与气泡正常。
 - **0.1.5 主题单一来源/缓存/刷新/目录管理（Desktop DSH 0.3.0-rc.3，`node scripts/e2e-host.mjs` + CDP 实测）**：books-zh 主题拆到 `reader/theme-ios.css`（`html[data-ios-theme]` 契约），插件 `sync:theme` 同步副本并生成兜底；服务端按 `dsh-base → 外部 theme-ios（或内置）→ dsh-final` 拼装 `dsh-theme.css` 并移除页面里重复的 `theme-ios.css` 链接；真实嵌入书架/阅读页/设置抽屉外观与 iOS 设计一致（设置抽屉 7 行、主题行隐藏、音色 `appearance:none` 行内选择、PWA 离线/安装入口 `display:none`），宿主 Light/Dark 切换立即同步 `data-dsh-theme` / `data-ios-theme`；静态资源 `ETag` / `Last-Modified` 条件请求 304；视口右下角「刷新」按钮带版本参数重载并保留当前章节 hash；最近目录列表与 `/books path|set|reset|refresh` 单测覆盖。
 - 视觉抽查（Desktop DSH 0.3.0-rc.3 实机 CDP 截图）：浅色书架（白色圆角卡片、图标蓝 `#007aff`、隐藏 hero/页脚）、浅色阅读页（毛玻璃顶栏、原文/白话/对照分段、蓝色波浪 xref）、居中设置抽屉（iOS 分组列表、主题行隐藏、朗读音色行内选择）、深色阅读页（纯黑底 `rgb(0,0,0)`、强调色 `#0a84ff`）均正常，无错位或透明异常。
-- 发布包：`validate-plugin-packages.mjs`、`smoke-clean-install.mjs`（含主题拼装、注入去重、ETag 304、运行时切换检查）、29 项单测（服务端 15 + 客户端 14）全部通过；真实宿主 E2E 脚本 `npm run e2e:host` 通过。
+- 发布包（0.1.x 记录）：`validate-plugin-packages.mjs`、`smoke-clean-install.mjs`（含主题拼装、注入去重、ETag 304、运行时切换检查）、29 项单测（服务端 15 + 客户端 14）全部通过；真实宿主 E2E 脚本 `npm run e2e:host` 通过。

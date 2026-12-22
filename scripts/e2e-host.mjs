@@ -52,7 +52,7 @@ class Cdp {
         this.events.push('exception: ' + (msg.params?.exceptionDetails?.exception?.description || msg.params?.exceptionDetails?.text || 'unknown'))
       } else if (msg.method === 'Log.entryAdded' && msg.params?.entry?.level === 'error') {
         const text = msg.params.entry.text || ''
-        if (!/127\.0\.0\.1:9230\/ingest/.test(text)) this.events.push('log: ' + text)
+        if (!/127\.0\.0\.1:923[01]\/ingest/.test(text)) this.events.push('log: ' + text)
       }
     })
   }
@@ -226,11 +226,12 @@ try {
 
   // ---------- 1b. 全文搜索 ----------
   await readerValue(`(d) => { const b = d.querySelector('.shelf-search-btn'); if (!b) throw new Error('no search button'); b.click(); }`)
-  await waitReader('搜索面板打开', `(d) => !!d.getElementById('search-input') && !d.getElementById('sheet-root').hidden`)
-  await readerValue(`(d) => {
-    const input = d.getElementById('search-input');
-    input.value = '字字看来皆是血';
-    input.dispatchEvent(new d.defaultView.Event('input', { bubbles: true }));
+  await waitReader('搜索面板打开', `(d) => !!d.querySelector('.sheet--search') && !!d.querySelector('ion-modal.show-modal') && !!d.getElementById('search-input') && d.getElementById('sheet-title')?.textContent === '搜索'`)
+  await waitReader('搜索索引就绪', `(d) => d.getElementById('search-status')?.textContent === '输入关键词开始搜索'`)
+  await readerValue(`(d, w) => {
+    const sb = d.getElementById('search-input');
+    sb.value = '字字看来皆是血';
+    sb.dispatchEvent(new w.CustomEvent('ionInput', { bubbles: true }));
   }`)
   const search = await waitReader('搜索结果', `(d) => {
     const items = d.querySelectorAll('#search-results .search-item');
@@ -241,8 +242,8 @@ try {
   assert.ok(search.text.includes('红楼梦') && search.text.includes('字字看来皆是血'))
   assert.ok(search.marks >= 1, '命中词应高亮')
   ok('全文搜索', `${search.status} · 命中 ${search.marks} 处高亮`)
-  await readerValue(`(d) => { d.querySelector('#sheet-root [data-action="close-sheet"]').click(); }`)
-  await waitReader('搜索面板关闭', `(d) => d.getElementById('sheet-root').hidden`)
+  await readerValue(`(d) => { d.querySelector('.sheet--search [data-action="close-sheet"]').click(); }`)
+  await waitReader('搜索面板关闭', `(d) => !d.querySelector('.sheet--search') && !d.querySelector('ion-modal.show-modal')`)
 
   // ---------- 1c. DSH 内容目录切换入口 ----------
   assert.equal(await rawEval(`!!document.querySelector('.dbr-source-toggle') && getComputedStyle(document.querySelector('.dbr-source-toggle')).display !== 'none'`), true, '书架视口应显示内容目录切换入口')
@@ -315,22 +316,26 @@ try {
   }`)
   await sleep(350)
   await readerValue(`(d) => { const bar = d.getElementById('selection-bar'); if (!bar || bar.hidden) throw new Error('selection bar not shown'); const btn = bar.querySelector('[data-action="selection-note"]'); if (btn.disabled) throw new Error('selection-note disabled'); btn.click(); }`)
-  await waitReader('笔记编辑面板', `(d) => d.getElementById('sheet-title')?.textContent === '写笔记' && !!d.getElementById('note-text')`)
-  await readerValue(`(d) => { const ta = d.getElementById('note-text'); ta.value = 'E2E 笔记'; }`)
+  await waitReader('笔记编辑面板', `(d) => d.getElementById('sheet-title')?.textContent === '写笔记' && !!d.querySelector('.sheet--note') && !!d.getElementById('note-text') && !!d.querySelector('ion-modal.show-modal')`)
+  await readerValue(`(d, w) => {
+    const ta = d.getElementById('note-text');
+    ta.value = 'E2E 笔记';
+    ta.dispatchEvent(new w.CustomEvent('ionInput', { bubbles: true }));
+  }`)
   await readerValue(`(d) => { d.querySelector('.note-save-btn').click(); }`)
-  await waitReader('笔记保存并渲染', `(d) => { const m = d.querySelector('.chapter-body p[data-p="5"] mark.user-hl.has-note'); return !!m && m.textContent === '着意于闺中' && d.getElementById('sheet-root').hidden; }`)
+  await waitReader('笔记保存并渲染', `(d) => { const m = d.querySelector('.chapter-body p[data-p="5"] mark.user-hl.has-note'); return !!m && m.textContent === '着意于闺中' && !d.querySelector('.sheet--note') && !d.querySelector('ion-modal.show-modal'); }`)
   const annotationState = await readerValue(`(d, w) => { const s = JSON.parse(w.localStorage.getItem('books-zh:reader:v1') || '{}'); const list = Array.isArray(s.annotations) ? s.annotations : []; return { count: list.length, notes: list.map(a => a.note) }; }`)
   assert.equal(annotationState.count, beforeAnnotations + 2, '应新增 2 条划线/笔记')
   assert.ok(annotationState.notes.includes('E2E 笔记'))
   await readerValue(`(d) => { const m = d.querySelector('.chapter-body p[data-p="5"] mark.user-hl.has-note'); if (!m) throw new Error('no note highlight'); m.click(); }`)
-  await waitReader('已划线操作面板', `(d) => d.getElementById('sheet-title')?.textContent === '划线' && !!d.querySelector('#sheet-root [data-action="hl-edit-note"]')`)
-  await readerValue(`(d) => { d.querySelector('#sheet-root [data-action="hl-edit-note"]').click(); }`)
-  const noteSheet = await waitReader('已有笔记面板', `(d) => { const q = d.querySelector('#sheet-root .note-quote'); const ta = d.getElementById('note-text'); return q && ta ? { quote: q.innerText, note: ta.value } : null; }`)
+  await waitReader('已划线操作面板', `(d) => d.getElementById('sheet-title')?.textContent === '划线' && !!d.querySelector('.sheet--hl-actions [data-action="hl-edit-note"]') && !!d.querySelector('ion-modal.show-modal')`)
+  await readerValue(`(d) => { d.querySelector('.sheet--hl-actions [data-action="hl-edit-note"]').click(); }`)
+  const noteSheet = await waitReader('已有笔记面板', `(d) => { const q = d.querySelector('.sheet--note .note-quote'); const ta = d.getElementById('note-text'); return q && ta ? { quote: q.innerText, note: ta.value } : null; }`)
   assert.equal(noteSheet.quote, '着意于闺中')
   assert.equal(noteSheet.note, 'E2E 笔记')
   ok('划线 / 笔记', `新增 2 条 · 点高亮可重开笔记面板`)
-  await readerValue(`(d) => { d.querySelector('#sheet-root [data-action="close-sheet"]').click(); }`)
-  await waitReader('笔记面板关闭', `(d) => d.getElementById('sheet-root').hidden`)
+  await readerValue(`(d) => { d.querySelector('.sheet--note [data-action="close-sheet"]').click(); }`)
+  await waitReader('笔记面板关闭', `(d) => !d.querySelector('.sheet--note') && !d.querySelector('ion-modal.show-modal')`)
 
   // 点开关联气泡，确认看到一小段导读
   await readerValue(`(d) => { const mark = d.querySelector('mark.xref'); if (!mark) throw new Error('no xref'); mark.click(); }`)
@@ -338,7 +343,8 @@ try {
   await sleep(250)
   const pop = await readerValue(`(d) => {
     const pop = d.getElementById('rel-pop');
-    return { title: pop.querySelector('.rel-slide-title')?.textContent || '', meta: pop.querySelector('.rel-slide-from')?.textContent || '', text: pop.querySelector('.rel-slide-text')?.textContent || '' };
+    const slide = pop.querySelector('.rel-slide.is-active') || pop.querySelector('.rel-slide');
+    return { title: slide?.querySelector('.rel-slide-title')?.textContent || '', meta: slide?.querySelector('.rel-slide-from')?.textContent || '', text: slide?.querySelector('.rel-slide-text')?.textContent || '' };
   }`)
   assert.match(pop.meta, /红楼梦导读/)
   assert.ok(pop.text.includes('甄士隐'), '气泡应显示红楼梦导读节选正文')
@@ -359,15 +365,15 @@ try {
 
   // ---------- 2b. 设置抽屉 ----------
   await readerValue(`(d) => { const btn = d.querySelector('.reader-top [data-action="settings"]'); if (!btn) throw new Error('no settings button'); btn.click(); }`)
-  await waitReader('设置抽屉打开', `(d) => { const root = d.getElementById('sheet-root'); return root && !root.hidden && !!root.querySelector('.sheet'); }`)
+  await waitReader('设置抽屉打开', `(d) => !!d.querySelector('.sheet--settings') && !!d.querySelector('ion-modal.show-modal')`)
   await sleep(350)
   const settings = await readerValue(`(d) => {
     const sel = d.getElementById('tts-voice');
     const preview = d.getElementById('tts-preview-btn');
     const themeBtn = d.querySelector('[data-action="set-theme"]');
     const themeRow = themeBtn ? themeBtn.closest('.setting-row') : null;
-    const sheet = d.querySelector('#sheet-root .sheet');
-    const group = d.querySelector('#sheet-root .settings-group');
+    const sheet = d.querySelector('.sheet--settings');
+    const group = d.querySelector('.sheet--settings .settings-group');
     return {
       sheetBg: sheet ? getComputedStyle(sheet).backgroundColor : null,
       group: !!group,
@@ -379,7 +385,7 @@ try {
         bg: getComputedStyle(sel).backgroundColor,
       } : null,
       previewBg: preview ? getComputedStyle(preview).backgroundColor : null,
-      settingsRows: d.querySelectorAll('#sheet-root .setting-row').length,
+      settingsRows: d.querySelectorAll('.sheet--settings .setting-row').length,
     };
   }`)
   assert.equal(settings.group, true, '设置抽屉应使用 .settings-group 分组')
@@ -391,8 +397,8 @@ try {
   assert.ok(settings.settingsRows >= 5)
   ok('设置抽屉', `${settings.settingsRows} 行 · 主题行隐藏 · 音色 appearance=${settings.select.appearance} · sheet ${settings.sheetBg}`)
 
-  await readerValue(`(d) => { const btn = d.querySelector('#sheet-root .sheet-head [data-action="close-sheet"]'); if (btn) btn.click(); }`)
-  await waitReader('设置抽屉关闭', `(d) => d.getElementById('sheet-root').hidden`)
+  await readerValue(`(d) => { const btn = d.querySelector('.sheet--settings .sheet-head [data-action="close-sheet"]'); if (btn) btn.click(); }`)
+  await waitReader('设置抽屉关闭', `(d) => !d.querySelector('.sheet--settings') && !d.querySelector('ion-modal.show-modal')`)
 
   // ---------- 2c. 书页：隐藏 PWA 离线缓存与安装入口 ----------
   await readerValue(`(d, w) => { w.location.hash = '#/book/hongloumeng'; }`)

@@ -7,6 +7,7 @@
  *
  * 规则：
  *   - 四个工作区包（host-contract / reader-core / host-dsh-server / host-dsh-client）与根版本一致；
+ *   - apps/mobile 的 package.json / package-lock.json、iOS MARKETING_VERSION、Android versionName 与根版本一致；
  *   - 服务端：dsh.bundle.patch、cordis.patch.yml 同时引用服务端与客户端包名、files 含 src/lib；
  *   - 客户端：exports["./client"]、bundle 使用 window.__ModuleLoader__.load 且 id 等于包名；
  *   - reader-core：host-manifest.json 符合契约且版本与包一致，入口声明 host 模式资源；
@@ -129,6 +130,35 @@ if (corePkg) {
     if (!existsSync(join(mobileDir, 'scripts', 'android-build.mjs'))) fail('apps/mobile: 缺 scripts/android-build.mjs（Android 通用构建前置检查）')
     if (mobilePkg?.scripts?.['build:android'] !== 'node scripts/android-build.mjs') fail('apps/mobile: package.json scripts.build:android 应指向 scripts/android-build.mjs')
     if (!existsSync(join(mobileDir, 'capacitor.config.json'))) fail('apps/mobile: 缺 capacitor.config.json')
+    if (mobilePkg?.version !== rootPkg?.version) {
+      fail(`apps/mobile: package.json 版本 ${mobilePkg?.version} 与根 ${rootPkg?.version} 不一致`)
+    }
+    const mobileLockPath = join(mobileDir, 'package-lock.json')
+    if (!existsSync(mobileLockPath)) fail('apps/mobile: 缺 package-lock.json')
+    else {
+      const lock = readJson(mobileLockPath)
+      if (lock && (lock.version !== rootPkg?.version || lock.packages?.['']?.version !== rootPkg?.version)) {
+        fail(`apps/mobile: package-lock.json 版本与根 ${rootPkg?.version} 不一致`)
+      }
+    }
+    const pbxPath = join(mobileDir, 'ios', 'App', 'App.xcodeproj', 'project.pbxproj')
+    if (!existsSync(pbxPath)) fail('apps/mobile: 缺 ios/App/App.xcodeproj/project.pbxproj')
+    else {
+      const pbx = readFileSync(pbxPath, 'utf8')
+      const versions = [...pbx.matchAll(/MARKETING_VERSION\s*=\s*([^;]+);/g)].map((m) => m[1].trim().replace(/^"|"$/g, ''))
+      if (!versions.length) fail('apps/mobile: iOS project.pbxproj 缺 MARKETING_VERSION')
+      for (const v of new Set(versions)) {
+        if (v !== rootPkg?.version) fail(`apps/mobile: iOS MARKETING_VERSION ${v} 与根 ${rootPkg?.version} 不一致`)
+      }
+    }
+    const gradlePath = join(mobileDir, 'android', 'app', 'build.gradle')
+    if (!existsSync(gradlePath)) fail('apps/mobile: 缺 android/app/build.gradle')
+    else {
+      const gradle = readFileSync(gradlePath, 'utf8')
+      const m = gradle.match(/versionName\s+["']([^"']+)["']/)
+      if (!m) fail('apps/mobile: Android build.gradle 缺 versionName')
+      else if (m[1] !== rootPkg?.version) fail(`apps/mobile: Android versionName ${m[1]} 与根 ${rootPkg?.version} 不一致`)
+    }
   }
 }
 
@@ -202,4 +232,5 @@ if (errors.length > 0) {
 }
 log(`✅ packages 校验通过（${root}）`)
 for (const m of manifests) log(`  ${m.pkg.name}@${m.pkg.version}`)
+log(`  apps/mobile@${rootPkg?.version}（package.json / lock / iOS / Android 版本一致）`)
 log(`  契约：${CONTRACT}（4 包统一版本 ${rootPkg?.version}）`)

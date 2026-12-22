@@ -16,6 +16,8 @@
 npm run e2e:host   # 需要本机有 Desktop DSH，校验主题桥、样式顺序、关联气泡、刷新恢复等
 ```
 
+脚本选择器对应 Vue 3 + Ionic 迁移后的 DOM（`.sheet--*`、`ion-modal.show-modal`、`IonSearchbar` / `IonTextarea` 的 `ionInput` 事件、`.rel-slide.is-active`）；修改面板或气泡结构后需同步更新脚本。
+
 再手动核对：
 
 - [ ] 打开「书房」视口：首屏无主题闪烁（`host/dsh-embed.js` 在 `<head>` 同步执行），宿主 Light / Dark 切换时 reader 同步跟随。

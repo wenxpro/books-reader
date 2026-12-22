@@ -126,7 +126,7 @@ sh scripts/precommit.sh          # 加 --clean 强制重装依赖
 
 1. `npm run build:reader`（Vite 8 构建 `app.js` 与 `vendor/ionic.css`）、`sync-core.mjs` + `--check`、`validate-packages.mjs`、`check-release-version.mjs`（统一版本/契约/移动端/发布卫生）；
 2. `host-contract` 测试（6 项）；
-3. `reader-core` 测试（路由、状态、Markdown、章节渲染、TTS、主题宿主、host-bridge、夹具、移动端构建脚本、本地预览服务共 72 项；设置 `BOOKS_DIR` 时额外运行完整书稿一致性测试）；
+3. `reader-core` 测试（路由、状态、Markdown、章节渲染、TTS、主题宿主、host-bridge、夹具、移动端构建脚本、本地预览服务；设置 `BOOKS_DIR` 时额外运行完整书稿一致性测试）；
 4. `host-dsh-server` 测试（14 项）；
 5. `host-dsh-client` 测试（19 项）；
 6. `scripts/smoke-clean-install.mjs`（`npm pack` 服务端 + 客户端 → 解包运行，校验内置 reader-core/契约、白名单、ETag 304、命令）；
@@ -142,7 +142,7 @@ PYTHON=/path/to/python3 npm run e2e          # 默认 python3 未装 playwright 
 npm run e2e -- --only test_page_stack.py     # 单个脚本
 ```
 
-前置与参数见 [`e2e/README.md`](e2e/README.md)。这些用例不访问外网，也不进入 `precommit.sh` / CI（依赖 Python Playwright 与完整书库）。
+前置与参数见 [`e2e/README.md`](e2e/README.md)。这些用例不进入 `precommit.sh`；`.github/workflows/e2e.yml` 会在 push / PR 时检出固定提交的 `books-zh` 并运行全量回归。用例只访问本地预览与浏览器 localStorage，不访问外网。
 
 ## 移动端 App（`apps/mobile`）
 
@@ -197,6 +197,6 @@ node scripts/e2e-host.mjs
 
 ## 发布
 
-- 提升版本：同步修改根 `package.json`、四个 `packages/*/package.json`（以及 `reader-core/host-manifest.json` 的 `version`、`reader-core/package.json` 对契约包的依赖版本）；`check-release-version.mjs vX.Y.Z` 会校验。
-- 推送 tag `vX.Y.Z` 触发 `.github/workflows/release.yml`：完整校验 → tag 校验 → 打包四个 tarball → GitHub Release；配置 `NPM_TOKEN` 时发布四个包到 npm。
-- push/PR 触发 `.github/workflows/verify.yml`：与 `precommit.sh` 等价的只读校验。
+- 提升版本：同步修改根 `package.json`、四个 `packages/*/package.json`（以及 `reader-core/host-manifest.json` 的 `version`、`reader-core/package.json` 对契约包的依赖版本）与 `apps/mobile`（`package.json`、`package-lock.json`、iOS `MARKETING_VERSION`、Android `versionName`）；`validate-packages.mjs` 校验版本一致，`check-release-version.mjs vX.Y.Z` 校验 tag 与根/四包版本。
+- 推送 tag `vX.Y.Z` 触发 `.github/workflows/release.yml`：完整校验 → tag 校验 → 打包四个 tarball → GitHub Release；配置 `NPM_TOKEN` 时发布四个包到 npm。该流水线不构建移动端原生 App；移动端版本号随根版本同步，但 `build:web` / `cap sync` / Xcode 与 Android 签名构建仍需按 [`apps/mobile/README.md`](apps/mobile/README.md) 在本地或带平台工具链的流程完成。
+- push/PR 触发 `.github/workflows/verify.yml`（与 `precommit.sh` 等价的只读校验）和 `.github/workflows/e2e.yml`（Playwright WebKit 全量端到端回归）。

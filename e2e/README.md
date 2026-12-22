@@ -5,8 +5,8 @@
 ## 前置
 
 ```sh
-# Python 3 + Playwright（WebKit）
-pip install playwright
+# Python 3 + Playwright（WebKit，版本见 requirements.txt）
+pip install -r e2e/requirements.txt
 python3 -m playwright install webkit
 
 # 完整内容目录（这些用例会访问红楼梦 / 金瓶梅 / 君主论 / 变形记等书）
@@ -42,6 +42,10 @@ npm run e2e -- --only test_page_stack.py
 | `test_native_relation.py` | 13 | 多关联气泡分页 / 键盘 / 遮罩；原生 TTS 桩：队列提交、状态驱动朗读条、跨章自动跟页 |
 
 合计 225 项断言（`test_ionic_extra.py` 在单关联数据下会跳过 R4/R5/R6，多关联场景由 `test_native_relation.py` 覆盖）。
+
+## CI
+
+`.github/workflows/e2e.yml` 在 push main / PR 时运行全量回归：安装 `e2e/requirements.txt` 的 Playwright 与 WebKit（`--with-deps`），检出固定提交（`BOOKS_ZH_COMMIT`）的公开内容仓库 `https://gitee.com/wenxpro/books-zh.git` 作为 `BOOKS_DIR`，再执行 `npm run e2e`。书库或测试更新后，请同步更新 `BOOKS_ZH_COMMIT` 并在本地重跑全量回归。
 
 ## 说明
 

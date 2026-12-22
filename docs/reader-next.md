@@ -122,10 +122,11 @@
 
 - 已完成：划线交互（§1，`2026.12.22e`）、页面栈（§4，`2026.12.22f`）、Vite + Vue 3 + Ionic 9 全量迁移（§2 / §3，`2026.12.22g`，未引入 Vant 4）、工程收尾（§6）、Ionic 按需瘦身（§7）。
 - 测试基线：
-  - 单测 `node --test packages/reader-core/test/*.test.mjs`：72 项通过（含新增 `chapter-render.test.mjs` 4 项；未设置 `BOOKS_DIR` 时完整书稿测试跳过）；
+  - 单测 `node --test packages/reader-core/test/*.test.mjs`：全部通过（含 `chapter-render.test.mjs` 4 项；未设置 `BOOKS_DIR` 时完整书稿测试跳过 1 项）；
   - `sh scripts/precommit.sh`（构建 + sync-core + 四包契约/服务端/客户端/烟测 + 产物一致）通过；构建产物 `app.js` 约 396 KB / gzip 约 118 KB；
-  - Playwright WebKit 回归已收录到 `e2e/`，`npm run e2e` 7 个脚本 225 项全部通过（明细见 §6）；
-  - 真机：`2026.12.22g` 已构建、安装并启动到 iPad（见 `.notes/ios-device/README.md`）；真机手势、软键盘与长按系统选区菜单仍需按 `docs/manual-regression.md` 人工勾选；真实 DSH Desktop 的 `npm run e2e:host` 待有环境时运行。
+  - Playwright WebKit 回归已收录到 `e2e/`，`npm run e2e` 7 个脚本 225 项全部通过（明细见 §6）；`.github/workflows/e2e.yml` 在 push / PR 上检出固定提交的 `books-zh` 并运行全量回归；
+  - 宿主：真实 DSH Desktop 0.3.0-rc.4（隔离 profile + 当前四包 + `fixtures/hongloumeng-mini`）运行 `npm run e2e:host` 通过（§8）；
+  - 真机：`2026.12.22g` 已构建、安装并启动到 iPad（见 `.notes/ios-device/README.md`）；`e3b5782`（Ionic 按需瘦身）后尚未重新装机；真机手势、软键盘与长按系统选区菜单仍需按 `docs/manual-regression.md` 人工勾选。
 - 后续可选：可访问性与交互润色；继续清理未使用样式 / 资源或评估其他首屏优化。
 
 ## 6. 工程收尾：e2e 入仓、旧样式清理与构建警告（2026-12-22）
@@ -144,5 +145,13 @@
   - 新增 `src/ionic.js`：`setupIonic({ mode: 'ios' })` 等价于原 `IonicVue.install`（`html` 加 `ion-ce`、调用 `@ionic/core/components` 的 `initialize`）；从 `@ionic/core/components/ion-modal.js` / `ion-searchbar.js` / `ion-textarea.js` 引入 `defineCustomElement`，用精简自 `@ionic/vue` 9.1.1（MIT）的 `defineContainer` / `defineOverlayContainer` 包装逻辑只注册 `IonModal`、`IonSearchbar`、`IonTextarea`，`props` / 事件 / `v-model` / overlay 事件转发与原包装一致；
   - `main.js` 调用 `setupIonic`，`App.vue` 根节点保持普通标签 `<ion-app>`（不导入 `IonApp`：`ion-app` 自定义元素的 `html.plt-mobile ion-app { user-select:none }` 会导致 WebKit 下 `Selection.toString()` 为空、底部选区工具条不出现；保持普通标签后文档流布局不变），`SheetHost` / `SearchSheet` / `NoteSheet` 改从本地 `ionic.js` 导入。
 - **效果**：`app.js` 从 1.31 MB（gzip 约 295 KB，244 模块）降至约 396 KB（gzip 约 118 KB，100 模块），体积约 -70% / gzip 约 -60%；`vendor/ionic.css` 不变（10.82 KB / gzip 2.48 KB）。
-- **验证**：`npm ci` 按新 lockfile 全新安装成功；`precommit.sh` 全部通过（72 + 6 + 14 + 19 + 烟测）；`npm run e2e` 7 个脚本 225 项全部通过；设置 / 搜索面板在 paper / night × 1180 / 390 的 computed style 与全量版零差异；书架 / 阅读页 / 设置（1180、390）与搜索（390）7 组截图逐字节一致；两次构建哈希一致。
+- **验证**：`npm ci` 按新 lockfile 全新安装成功；`precommit.sh` 全部通过（四包测试 + 构建产物一致 + 烟测）；`npm run e2e` 7 个脚本 225 项全部通过；设置 / 搜索面板在 paper / night × 1180 / 390 的 computed style 与全量版零差异；书架 / 阅读页 / 设置（1180、390）与搜索（390）7 组截图逐字节一致；两次构建哈希一致。
 - **维护约定**：后续需要新的 Ionic 组件（如 `IonToast` / `IonPopover`）时，在 `src/ionic.js` 中按同样方式引入其 `defineCustomElement` 与 `props` / `emits` / model 配置并加入 `defineContainer` / `defineOverlayContainer`，不要重新引入 `@ionic/vue` 全量入口；新组件的样式会随其 `defineCustomElement` 进入 bundle。更改 `ionic.js` 后必须跑全量 `npm run e2e`（尤其是移动端选区与面板手势）。
+
+## 8. 收尾跟进：e2e CI、版本/文档同步与宿主 E2E（2026-12-22）
+
+- **e2e 进 CI**：新增 `.github/workflows/e2e.yml`（push main / PR / 手动触发，`ubuntu-24.04`，15 分钟超时）与 `e2e/requirements.txt`（`playwright==1.51.0`）：安装 workspace 依赖与 WebKit（`--with-deps`），从头检出公开内容仓库 `https://gitee.com/wenxpro/books-zh.git` 固定提交 `c28f1a5caaf65180a6c992024bf2b77f70ee400f`（`BOOKS_ZH_COMMIT`，带重试）作为 `BOOKS_DIR`，再执行 `npm run e2e`。e2e README / README / 本文档同步说明；本地 `npm run e2e` 7 个脚本 225 项通过。
+- **移动端版本对齐与发布边界**：`apps/mobile/package.json`、`package-lock.json`、iOS `MARKETING_VERSION`、Android `versionName` 统一为 `0.2.0`；`scripts/validate-packages.mjs` 增加四项一致性校验（`precommit.sh`、`verify.yml`、`release.yml` 均会执行）。README 与 `apps/mobile/README.md` 明确 `.github/workflows/release.yml` 只打包/发布四个 npm 包，移动端原生 App 仍需发版后本地 `build:web` + `cap sync` + 平台签名构建。
+- **文档漂移修正**：清理 README / 本文档中与实际测试数不符的固定计数（73 tests / 72 pass / 1 skip）；`apps/mobile/README.md` 选区工具条改为「5 个色点 + 复制 / 写笔记」；`packages/reader-core/index.html` meta description 更新为当前阅读器定位；`docs/host-seams.md` 的 0.1.x 29 项单测与 `embed/` 拼装描述标注为历史记录。
+- **宿主 E2E 更新与实跑**：Vue 3 + Ionic 迁移后 `scripts/e2e-host.mjs` 仍用旧 `#sheet-root` DOM，已同步为 `.sheet--search/.sheet--settings/.sheet--note/.sheet--hl-actions` 与 `ion-modal.show-modal`、`IonSearchbar` / `IonTextarea` 的 `ionInput` 事件、当前 `.rel-slide.is-active` 结构，并忽略 DSH inspector 的 `127.0.0.1:9231/ingest` 日志噪声。用隔离 `DSH_HOME`（复制 desktop profile、替换为当前四包 tarball、`booksDir` 指向夹具）启动 Desktop DSH 0.3.0-rc.4 后，`node scripts/e2e-host.mjs` 全部检查通过（主题桥与书架、全文搜索、目录切换入口、卷首阅读页、划线/笔记、关联气泡、导读节选、设置抽屉、PWA 隐藏、宿主 dark 主题联动、postMessage 刷新），并恢复宿主主题与阅读器状态。
+- **真机回归记录**：当前 iPad 仍为 `2026.12.22g`（`e3b5782` 的静态资源未重新装机）；`devicectl` 无法注入触摸，真机手动项保持未勾选，待重新 `build:web` + `cap sync ios` + 安装后按 `docs/manual-regression.md` 人工核对，记录写入工作区 `.notes/ios-device/README.md`。
