@@ -158,7 +158,7 @@ node packages/reader-core/tools/build-data.mjs --root <content-dir>
 - 任何结构错误（缺 book.json 字段、章节编号不连续、缺 H1、白话段落数不一致、锚点越界/匹配不到/多处匹配、JSON 语法错误、ID 重复等）都会以非零退出码终止，不写入半成品。
 - `library.json` 里每章记录 `n / label / name / file`（有白话时增加 `plainFile`）；`file`/`plainFile` 是相对阅读器入口的 `../<内容目录内路径>`，由服务端映射到内容文件，不要手改这些路径。
 - 清单另记录每版 `chapterCount`、`totalChars`（汉字数）与每 10 章一组的 `groups`。
-- `search-index.json` 结构为 `{ version: 1, generatedAt, books: [{ id, title, editions: [{ id, name, chapters: [{ n, label, name, paragraphs: [...] }] }] }] }`：只保存解析后的段落原文与定位信息，不保存 Markdown 标记/白话/关联；阅读器在书架点击搜索时按需加载，通过 `searchContent()` 做忽略大小写的多词 AND 子串搜索（空格分隔多个词），点击结果跳到对应章节段落。索引大小约等于正文段落文本量，静态托管可开启 gzip/brotli。
+- `search-index.json` 结构为 `{ version: 1, generatedAt, books: [{ id, title, editions: [{ id, name, chapters: [{ n, label, name, paragraphs: [...] }] }] }] }`：只保存解析后的段落原文与定位信息，不保存 Markdown 标记/白话/关联；阅读器在书架点击搜索时按需加载，通过 `searchContent()` 做忽略大小写的多词 AND 子串搜索（空格分隔多个词），点击结果跳到对应章节段落。索引大小约等于正文段落文本量，静态托管可开启 gzip/brotli。索引范围仅各版本章节正文（清单 `chapters`）：`000-` 开头文件不进入清单，`links` 指向的 README / 阅读指南等文档也不入索引，因此这类序文不可搜索（完整书库如此）；夹具中的卷首本身是正式章节，故可搜索。需要可搜的序文时，将其建成正式章节而非 `000-` 文件。
 - 缺少 `search-index.json` 时阅读器仍可正常阅读与关联，只是搜索面板提示索引不可用；重新运行 `build-data` 即可生成。
 
 ## 7. 本地预览与各端使用

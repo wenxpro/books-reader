@@ -94,6 +94,7 @@ adb install -r android/app/build/outputs/apk/debug/app-debug.apk
 - iOS 真机（iPad Air，免费 Personal Team 签名，描述文件 7 天有效）：已安装并启动；页面朗读/暂停/继续/上一段/下一段/停止、原生状态与页面高亮同步、读完自动切下一章并同步页面均通过。息屏续读与锁屏控制待在真机上补测。
 - iOS 编译：`xcodebuild` 模拟器与真机（`-allowProvisioningUpdates`）均编译通过；工程已改为 UIScene 生命周期（`SceneDelegate.swift` + `UIApplicationSceneManifest`），解决 iOS 26 SDK 下 `UIScene life cycle is required` 启动即退出的问题；并关闭 `ENABLE_USER_SCRIPT_SANDBOXING` 以兼容 CocoaPods 脚本阶段。
 - Android 真机（Samsung SM-S9280，Android 17）：已安装，息屏后原生 TTS 继续朗读并自动切下一章、亮屏后页面同步高亮与章节；暂停/继续/上一段/下一段/停止均通过。另外 `gradle assembleDebug`（Gradle 8.13 + JDK 21）编译通过，产物在 `android/app/build/outputs/apk/debug/app-debug.apk`（约 13–15 MB；调试包，上架需另行签名）。
+- iOS `0.2.0`（2026-12-22）：以独立仓库 `books-zh` 全量内容构建安装到 iPad Air 5 并启动；脚本模拟手点回归（WDA/XCUITest 真实触摸）21 项中 20 项通过——搜索与软键盘、长按系统选区菜单「划线 / 写笔记」、划线与删除、原生朗读起播/暂停/停止、旋转重排、按钮返回均实测通过；边缘右滑系统返回脚本拖拽未触发（需真手指复核）、锁屏续播与飞行模式离线未覆盖，详见 `docs/manual-regression.md` 的脚本验证状态。息屏续读与锁屏控制仍待真机补测（见上条）。
 - 网页端：monorepo 的 `sh scripts/precommit.sh` 全部通过（含完整书稿一致性测试）；用模拟 Capacitor 插件的浏览器端到端测试验证了「原生队列 / 暂停继续 / 停止 / 跨章切 UI 不重启 / 播完」流程。
 
 > 真机安装 iOS 需要 Apple ID（免费 Personal Team 即可，7 天有效）或付费开发者账号；Android 调试 APK 可直接 `adb install`。上架商店需另配图标/隐私说明与正式签名。

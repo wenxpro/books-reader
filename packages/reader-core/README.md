@@ -59,7 +59,7 @@ node tools/build-data.mjs --root <内容目录>
 - 关联：`<内容目录>/links/*.jsonl|json`；构建时解析 `exact` 锚点并校验；
 - 输出 `<内容目录>/data/library.json`、`data/relations.json` 与 `data/search-index.json`（全文搜索索引），其中 `file` / `plainFile` 为 `../<内容目录内路径>`。
 
-阅读器还提供：书架页头全文搜索（按需加载 `search-index.json`）、原生选区 + 菜单划线 / 底部工具条 5 色纸感高亮（点已有高亮换色 / 写笔记 / 复制 / 删除撤销；白话模式不可用）、阅读设置页「笔记与划线」（当前书，按颜色筛选、跨段合并、跳段；分类名称可自定义；书架顶栏可查看全部书籍）、页面栈（书架 ← 书页 ← 正文；同层翻章 / 跳段替换当前记录，回到书架后系统返回不会退回文章）、备份 v2（`annotations`，兼容 v1 备份）。
+阅读器还提供：书架页头全文搜索（按需加载 `search-index.json`，范围仅各版本章节正文，`000-` 卷首序文与 `links` 文档不可搜，见 [`docs/content-authoring.md`](../../docs/content-authoring.md)）、原生选区 + 菜单划线 / 底部工具条 5 色纸感高亮（点已有高亮换色 / 写笔记 / 复制 / 删除撤销；白话模式不可用）、阅读设置页「笔记与划线」（当前书，按颜色筛选、跨段合并、跳段；分类名称可自定义；书架顶栏可查看全部书籍）、页面栈（书架 ← 书页 ← 正文；同层翻章 / 跳段替换当前记录，回到书架后系统返回不会退回文章）、备份 v2（`annotations`，兼容 v1 备份）。
 
 > 交互与构建演进记录见 [`docs/reader-next.md`](../../docs/reader-next.md)：划线交互、分类命名、页面栈与 Vite + Vue 3 + Ionic 9 迁移均已实现（Ionic 组件按需注册，未引入 Vant 4）。修改 `src/` 后运行 `npm run build`（在包目录）或根目录 `npm run build:reader`，再运行 `npm test`。
 

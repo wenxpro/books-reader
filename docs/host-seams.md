@@ -2,7 +2,7 @@
 
 > **0.2.0 monorepo 说明**：本文件保留 DSH 宿主接缝与 0.1.x 实测记录。0.2.0 起阅读器内置在 `packages/reader-core`，`index.html` 直接按 `host/dsh-base.css → theme-ios.css → host/dsh-final.css` 加载，不再由服务端注入主题桥或拼装 `dsh-theme.css`；本表登记的宿主接缝（`webServer.register`、`commands`、slots、`configForms`、`uiWorkspace.pickDirectory`、`--dsw-*` 令牌等）仍然适用。下表「用途 / 契约要点」与下方「已实测」中涉及的 `embed/` 虚拟提供、服务端拼装 `dsh-theme.css` 等实现细节均属 0.1.x 期记录，仅作宿主接缝锚点参考；0.2.0 当前实现与验证口径见 [host-contract.md](host-contract.md)、[reader-next.md](reader-next.md) 与 [README](../README.md)。
 
-> 核对日期：2026-12-18，安装版 `~/.dsh/profiles/node_modules/@deepseek-ai/*`（0.2.2-rc.5）；客户端配置表单 / 目录选择器相关接缝在桌面端 0.3.0-rc.3 的 `app.asar` 中复核并实测。
+> 核对日期：2026-12-18，安装版 `~/.dsh/profiles/node_modules/@deepseek-ai/*`（0.2.2-rc.5）；客户端配置表单 / 目录选择器相关接缝在桌面端 0.3.0-rc.3 的 `app.asar` 中复核并实测。2026-12-22 在 Desktop DSH 0.3.0-rc.4（隔离 profile + 当前四包 + 夹具）复验宿主 E2E 11 项全部通过（见 reader-next.md §8），接缝结论在该版本仍成立；真实 desktop profile 的插件更新与重启后复验待办。
 > 宿主仍处于 rc 迭代，升级 DSH 前按本表逐项复核。
 
 ## 服务端

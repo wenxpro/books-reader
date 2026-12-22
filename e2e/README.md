@@ -45,7 +45,7 @@ npm run e2e -- --only test_page_stack.py
 
 ## CI
 
-`.github/workflows/e2e.yml` 在 push main / PR 时运行全量回归：安装 `e2e/requirements.txt` 的 Playwright 与 WebKit（`--with-deps`），检出固定提交（`BOOKS_ZH_COMMIT`）的公开内容仓库 `https://gitee.com/wenxpro/books-zh.git` 作为 `BOOKS_DIR`，再执行 `npm run e2e`。书库或测试更新后，请同步更新 `BOOKS_ZH_COMMIT` 并在本地重跑全量回归。
+`.github/workflows/e2e.yml` 在 push main/master / PR / 手动触发时运行全量回归（首次运行结果待核对，本地通过不能替代 CI 结果）：安装 `e2e/requirements.txt` 的 Playwright 与 WebKit（`--with-deps`），检出固定提交（`BOOKS_ZH_COMMIT`）的公开内容仓库 `https://gitee.com/wenxpro/books-zh.git` 作为 `BOOKS_DIR`，再执行 `npm run e2e`。书库或测试更新后，请同步更新 `BOOKS_ZH_COMMIT` 并在本地重跑全量回归。
 
 ## 说明
 
