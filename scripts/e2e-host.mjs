@@ -413,7 +413,7 @@ try {
   assert.match(pubSheet.note, /开篇批语/)
   assert.equal(pubSheet.copy, true)
   await readerValue(`(d) => { d.querySelector('.sheet--public-note [data-action="copy-public-annotation"]').click(); }`)
-  await waitReader('公共笔记抄入我的笔记', `(d) => { const a = (JSON.parse(d.defaultView.localStorage.getItem('books-zh:reader:v1') || '{}').annotations || [])[0]; return !!a && a.note.endsWith('— 夹具读者（公共笔记）') && !!d.querySelector('mark.user-hl'); }`)
+  await waitReader('公共笔记抄入我的笔记', `(d) => { const list = JSON.parse(d.defaultView.localStorage.getItem('books-zh:reader:v1') || '{}').annotations || []; const a = list.find((x) => x.exact === '红袖啼痕重'); return !!a && a.note.endsWith('— 夹具读者（公共笔记）') && !!d.querySelector('mark.user-hl'); }`)
   ok('公共笔记（嵌入宿主）', `虚线层 ${pubMark.color} · 面板署名 夹具读者 · 抄入保留出处行`)
   await waitReader('公共笔记面板关闭', `(d) => !d.querySelector('.sheet--public-note')`)
 
