@@ -6,6 +6,7 @@
 // 阅读器运行时来自同仓库 packages/reader-core；书稿/清单来自 --content 或 BOOKS_DIR
 // （支持 data/library.json 与旧布局 reader/data/library.json）。www/ 为构建产物，不提交。
 import { cp, mkdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
+import { gzipSync } from 'node:zlib';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -70,16 +71,16 @@ for (const d of readerDirs) {
   await cp(path.join(READER, d), path.join(WWW, 'reader', d), { recursive: true });
 }
 
-// 2) 内容清单/关联：阅读器固定请求 reader/data/library.json 与 relations.json
+// 2) 内容清单/关联：library.json 原样拷贝；relations / search-index 只带 .gz 进包
+//    （阅读器优先拉 .gz 解压，见 lib/fetch-gz.js；无 DecompressionStream 的旧系统搜索/关联不可用）
 await mkdir(path.join(WWW, 'reader', 'data'), { recursive: true });
 await cp(manifestPath, path.join(WWW, 'reader', 'data', CONTENT_MANIFEST_URL.replace(/^data\//, '')));
-if (await exists(relationsPath)) {
-  await cp(relationsPath, path.join(WWW, 'reader', 'data', 'relations.json'));
-} else {
-  await writeFile(path.join(WWW, 'reader', 'data', 'relations.json'), JSON.stringify({ relations: [] }) + '\n');
-}
+const relationsText = (await exists(relationsPath))
+  ? await readFile(relationsPath, 'utf8')
+  : JSON.stringify({ relations: [] }) + '\n';
+await writeFile(path.join(WWW, 'reader', 'data', 'relations.json.gz'), gzipSync(relationsText, { level: 9 }));
 if (await exists(searchPath)) {
-  await cp(searchPath, path.join(WWW, 'reader', 'data', 'search-index.json'));
+  await writeFile(path.join(WWW, 'reader', 'data', 'search-index.json.gz'), gzipSync(await readFile(searchPath), { level: 9 }));
 } else {
   console.warn('警告：内容目录缺少 data/search-index.json（搜索不可用）；请先运行 build-data 重新生成。');
 }

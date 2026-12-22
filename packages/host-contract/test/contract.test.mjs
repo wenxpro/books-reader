@@ -121,7 +121,9 @@ test('buildContentAllowList：只放行清单与声明的书稿/译文/书页链
   assert.deepEqual([...allow].sort(), [
     'data/library.json',
     'data/relations.json',
+    'data/relations.json.gz',
     'data/search-index.json',
+    'data/search-index.json.gz',
     '红楼梦/README.md',
     '红楼梦/脂评汇本/001-第一回.md',
     '红楼梦导读/正文/002-第一回精读一.md',

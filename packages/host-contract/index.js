@@ -159,9 +159,9 @@ export function buildContentAllowList(library, manifestPath = CONTENT_MANIFEST_U
   if (isSafeContentPath(manifestPath)) {
     allow.add(manifestPath)
     const relationsPath = relationsPathForManifest(manifestPath)
-    if (relationsPath) allow.add(relationsPath)
+    if (relationsPath) { allow.add(relationsPath); allow.add(relationsPath + '.gz') }
     const searchIndexPath = searchIndexPathForManifest(manifestPath)
-    if (searchIndexPath) allow.add(searchIndexPath)
+    if (searchIndexPath) { allow.add(searchIndexPath); allow.add(searchIndexPath + '.gz') }
   }
   const books = library && Array.isArray(library.books) ? library.books : []
   for (const book of books) {

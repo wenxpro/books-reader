@@ -198,11 +198,13 @@ const server = http.createServer(async (req, res) => {
     const rel = pathname.slice(1)
     if (rel === 'reader/index.html' || rel.startsWith('reader/')) {
       const assetRel = rel === 'reader/index.html' ? 'index.html' : rel.slice('reader/'.length)
-      if (assetRel === CONTENT_MANIFEST_URL || assetRel === CONTENT_RELATIONS_URL || assetRel === CONTENT_SEARCH_INDEX_URL) {
+      const baseAssetRel = assetRel.endsWith('.gz') ? assetRel.slice(0, -3) : assetRel
+      if (baseAssetRel === CONTENT_MANIFEST_URL || baseAssetRel === CONTENT_RELATIONS_URL || baseAssetRel === CONTENT_SEARCH_INDEX_URL) {
         const cs = await contentState()
-        const target = assetRel === CONTENT_MANIFEST_URL
+        const baseTarget = baseAssetRel === CONTENT_MANIFEST_URL
           ? cs.file
-          : assetRel === CONTENT_RELATIONS_URL ? cs.relationsFile : cs.searchIndexFile
+          : baseAssetRel === CONTENT_RELATIONS_URL ? cs.relationsFile : cs.searchIndexFile
+        const target = baseTarget && assetRel.endsWith('.gz') ? baseTarget + '.gz' : baseTarget
         if (!target) { sendText(res, 404, 'Not Found'); return }
         try {
           const st = await stat(target)

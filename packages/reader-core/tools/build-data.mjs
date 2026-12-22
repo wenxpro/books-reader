@@ -15,6 +15,7 @@
 import { readFile, writeFile, readdir, mkdir } from 'node:fs/promises'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { gzipSync } from 'node:zlib'
 import { parseChapterMarkdown } from '../lib/markdown.js'
 
 const HERE = path.dirname(fileURLToPath(import.meta.url))
@@ -388,8 +389,13 @@ async function main() {
 
   await mkdir(DATA_DIR, { recursive: true })
   await writeFile(OUT, JSON.stringify(manifest, null, 2) + '\n', 'utf8')
-  await writeFile(REL_OUT, JSON.stringify(relationsManifest, null, 2) + '\n', 'utf8')
-  await writeFile(SEARCH_OUT, JSON.stringify(searchIndex) + '\n', 'utf8')
+  const relationsText = JSON.stringify(relationsManifest, null, 2) + '\n'
+  const searchText = JSON.stringify(searchIndex) + '\n'
+  await writeFile(REL_OUT, relationsText, 'utf8')
+  await writeFile(SEARCH_OUT, searchText, 'utf8')
+  // .gz 旁路：阅读器优先拉压缩版解压（见 lib/fetch-gz.js），原 JSON 保留供回退
+  await writeFile(REL_OUT + '.gz', gzipSync(relationsText, { level: 9 }))
+  await writeFile(SEARCH_OUT + '.gz', gzipSync(searchText, { level: 9 }))
 
   for (const b of books) {
     for (const e of b.editions) {

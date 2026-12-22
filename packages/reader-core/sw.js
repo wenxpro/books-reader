@@ -26,12 +26,14 @@ const SHELL_URLS = [
   './lib/tts.js',
   './lib/tts-native.js',
   './lib/host-bridge.js',
+  './lib/fetch-gz.js',
   './lib/selection-bar.js',
   './lib/annotation-list.js',
   './lib/selection-menu.js',
   './lib/chapter-render.js',
   './data/library.json',
   './data/relations.json',
+  './data/relations.json.gz',
   './manifest.webmanifest',
   './icon-192.png',
   './icon-512.png',
@@ -41,7 +43,9 @@ const SHELL_URLS = [
 self.addEventListener('install', (event) => {
   event.waitUntil(
     caches.open(SHELL_CACHE)
-      .then((cache) => cache.addAll(SHELL_URLS.map((u) => new Request(u, { cache: 'reload' }))))
+      // 逐个预缓存：某个可选文件缺失（如移动端只带 .gz、Web 只带 .json）不应让整个 SW 安装失败
+      .then((cache) => Promise.all(SHELL_URLS.map((u) =>
+        cache.add(new Request(u, { cache: 'reload' })).catch(() => {}))))
       .then(() => self.skipWaiting())
   );
 });

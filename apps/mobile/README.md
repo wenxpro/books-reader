@@ -57,7 +57,7 @@ iPadOS 16+ 的选区菜单（拷贝 / 查询 / 翻译 / 分享）由 WKWebView �
 
 - **通用**：Node 22+；先 `npm install`。
 - 内容目录（`--content` / `BOOKS_DIR`）的结构与字段规范见 [`docs/content-authoring.md`](../../docs/content-authoring.md)；
-- `npm run build:web` 等价于 `node scripts/build-web.mjs`，同样需要 `BOOKS_DIR` 或 `node scripts/build-web.mjs --content <内容目录>`；构建会同时复制 `data/library.json`、`data/relations.json` 与全文搜索索引 `data/search-index.json`（缺失索引时警告并跳过，App 内全文搜索不可用，其余功能正常）；
+- `npm run build:web` 等价于 `node scripts/build-web.mjs`，同样需要 `BOOKS_DIR` 或 `node scripts/build-web.mjs --content <内容目录>`；构建会复制 `data/library.json`，并把 `data/relations.json` 与全文搜索索引 `data/search-index.json` 压缩为 `.json.gz` 后放入 `www`（原始 JSON 不进包，体积约省 13 MB；缺失索引时警告并跳过，App 内全文搜索不可用，其余功能正常）。注意：包内只有压缩版，搜索与关联的解压依赖 WebKit 的 `DecompressionStream`（iOS 17+ / 现代 Android WebView）；低版本系统上搜索面板提示索引不可用、关联气泡不显示，阅读本身不受影响；
 - **iOS**：macOS + Xcode + CocoaPods；真机需要 Apple ID（免费 Personal Team）或付费团队签名。在 Xcode 里为 App target 选择签名 Team，或在 `xcodebuild` 命令后追加 `DEVELOPMENT_TEAM=<TEAM_ID>`。
 - **Android**：**JDK 21+**（Capacitor 7 / AGP 8.7.2 的 Java 编译目标为 21；用默认 JDK 17 会报 `invalid source release: 21`）、Android SDK（设置 `ANDROID_HOME` / `ANDROID_SDK_ROOT`，或写入 `android/local.properties` 的 `sdk.dir`）、可用的 Gradle（wrapper 缓存或网络；wrapper 下载失败时可设 `GRADLE_BIN` 指向本机 Gradle 8.9+）。
 

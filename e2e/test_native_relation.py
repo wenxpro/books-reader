@@ -1,4 +1,4 @@
-import json, os, sys
+import gzip, json, os, sys
 from playwright.sync_api import sync_playwright
 
 BASE = os.environ.get("READER_E2E_BASE", "http://127.0.0.1:8790/reader/index.html")
@@ -56,7 +56,10 @@ with sync_playwright() as p:
     page = ctx.new_page()
     errors = []
     page.on("pageerror", lambda e: errors.append("pageerror: " + str(e)))
-    page.route("**/data/relations.json", lambda route: route.fulfill(status=200, content_type="application/json", body=json.dumps({"relations": [REL_A, REL_B]})))
+    _rels_body = json.dumps({"relations": [REL_A, REL_B]})
+    page.route("**/data/relations.json", lambda route: route.fulfill(status=200, content_type="application/json", body=_rels_body))
+    # 阅读器优先拉 relations.json.gz 并手动解压，拦截需返回 gzip 字节（不加 Content-Encoding）
+    page.route("**/data/relations.json.gz", lambda route: route.fulfill(status=200, content_type="application/gzip", body=gzip.compress(_rels_body.encode())))
     page.goto(BASE + "#/read/bianxingji/main/1")
     page.wait_for_selector(".chapter-body p[data-p]", timeout=10000); page.wait_for_timeout(450)
     multi = page.locator('mark.xref[data-rels*=","]')

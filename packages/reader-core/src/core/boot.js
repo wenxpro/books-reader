@@ -2,6 +2,7 @@
 import { app, setRelations, applySettings, persist } from './app-state.js';
 import { CHAPTER_CACHE } from './config.js';
 import { installHostBridge } from '../../lib/host-bridge.js';
+import { fetchJsonGz } from '../../lib/fetch-gz.js';
 import { initNativeSelectionMenu } from './selection.js';
 import { tts, initVoices } from './tts.js';
 import { flushReader } from './reader.js';
@@ -61,13 +62,8 @@ export async function boot() {
   }
 
   try {
-    const relRes = await fetch('data/relations.json', { cache: 'no-cache' });
-    if (relRes.ok) {
-      const relData = await relRes.json();
-      setRelations(Array.isArray(relData && relData.relations) ? relData.relations : []);
-    } else {
-      setRelations([]);
-    }
+    const relData = await fetchJsonGz('data/relations.json');
+    setRelations(Array.isArray(relData && relData.relations) ? relData.relations : []);
   } catch (err) {
     console.warn('跨书关联数据加载失败：', err);
     setRelations([]);
