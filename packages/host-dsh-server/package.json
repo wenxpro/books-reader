@@ -1,6 +1,6 @@
 {
   "name": "@wenxpro/dsh-books-reader",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "DeepSeek Harness plugin: serve the books-reader kernel (/books-reader) with an external content folder, host-mode theme bridge and /books commands.",
   "license": "MIT",
   "type": "module",

@@ -1,0 +1,38 @@
+# 更新日志
+
+版本号规则：四包（reader-core、host-contract、dsh-books-reader、dsh-books-reader-client）统一版本，移动端同步对齐，由 `validate-packages.mjs` 校验；推送 `vX.Y.Z` 标签触发 `release.yml` 构建并发布四个 tarball 到 GitHub Release（配置 `NPM_TOKEN` 时同时发布 npm）。
+
+## 0.3.0 — 2026-12-23
+
+自 `v0.2.0`（2026-12-18 monorepo 初版）以来的功能集大成版本。
+
+### 新功能
+
+- 阅读器界面全量迁移到 Vite 8 + Vue 3 + Ionic 9（书架 / 书页 / 阅读 / 9 个底部面板），保留纸感高亮与页面栈语义。
+- 划线 / 笔记重构为原生选区菜单：iPad 系统菜单增加「划线 / 写笔记」（保留拷贝 / 查询 / 翻译 / 分享），失败时回退底部 5 色工具条；点已有高亮弹操作面板换色 / 写笔记 / 复制 / 删除，删除可撤销。
+- 5 色纸感高亮分类：按颜色筛选笔记与划线、跨段整组合并、颜色分类可自定义命名，书架顶栏可看全部书籍的划线列表。
+- 搜索索引与关联改为 `.json.gz` 压缩打包（`build-data` 同产旁路，`lib/fetch-gz.js` 优先解压、失败回退原 JSON）；移动端 `www` 只带压缩版，体积 58 MB → 45 MB。
+- Playwright WebKit 端到端回归入仓（7 个脚本 225 项断言），本地一键运行。
+
+### 改进
+
+- Ionic 改为按需注册（`@ionic/core` 精简包装，只注册 Modal / Searchbar / Textarea）：`app.js` 约 1.31 MB → 396 KB（gzip 约 118 KB）。
+- 移动端版本与四包对齐 `0.3.0` 并纳入 `validate-packages.mjs` 一致性校验（package / lock / iOS `MARKETING_VERSION` / Android `versionName`）。
+- 宿主 E2E 脚本适配 Vue 3 + Ionic DOM，并在真实 Desktop DSH 0.3.0-rc.4 隔离实例上 11 项全部通过。
+
+### 修复
+
+- 页面栈按语义层级回退：正文翻章后系统返回直达书页，不再逐章倒退回文章。
+- iOS 26+ 选区菜单改走 `UIMenuBuilder` 入口，修复新系统上原生菜单方法找不到的问题。
+- DSH 服务端补齐 `.json.gz` 数据文件映射，压缩路径在宿主内可直达（此前回退原 JSON）。
+
+### 兼容与注意
+
+- 移动端包内搜索 / 关联只有压缩版，解压依赖 WebKit `DecompressionStream`（iOS 17+、现代 Android WebView）；低版本系统上搜索与关联气泡不可用，阅读本身不受影响。
+- 全文搜索范围仅各版本章节正文；`000-` 卷首序文、`links` 文档不在索引内。
+- e2e 不在 GitHub CI 运行（内容目录 `books-zh` 保持 gitee 单仓库、不镜像），发布前请本地用完整内容目录重跑全量回归；GitHub CI 只跑 `verify.yml`。
+- DSH 安装需用本版服务端 + 客户端两个 tarball 覆盖旧版并重启 DSH 生效；内容目录重新运行 `build-data` 后会多出 `.gz` 旁路文件，不生成时阅读器自动回退原 JSON。
+
+## 0.2.0 — 2026-12-18
+
+- books-reader monorepo 初版：阅读器内核（reader-core）、宿主契约（host-contract）、DSH 服务端/客户端插件与 Capacitor 移动端壳统一版本发布。
