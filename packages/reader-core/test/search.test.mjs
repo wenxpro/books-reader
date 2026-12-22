@@ -69,6 +69,32 @@ test('searchContent：AND 多词、忽略大小写、按章节限流、总结果
   assert.equal(searchContent(null, 'alpha').length, 0)
 })
 
+test('searchContent 排序：词频、稀有度与段落长度共同决定顺序，同分保序', () => {
+  const mk = (parasByChapter) => ({
+    version: 1,
+    books: [{ id: 'b', title: 'B', editions: [{ id: 'e', name: 'E', chapters: parasByChapter.map((paragraphs, i) => ({ n: i + 1, label: '第' + (i + 1) + '章', name: '', paragraphs })) }] }],
+  })
+  // 重复命中同一词的段落排在单次命中之前
+  const repeated = searchContent(mk([['x x x x', 'x y']]), 'x')
+  assert.deepEqual(repeated.map((h) => h.paragraph), [0, 1])
+  assert.ok(repeated[0].score > repeated[1].score)
+
+  // 稀有词（文档频率低）权重高于常见词：rare 出现 3 次的段落压过 common 出现 3 次的段落
+  const rare = searchContent(mk([
+    ['common common common rare', 'common rare rare rare'],
+    ['common filler', 'common more', 'common text', 'common words'],
+  ]), 'common rare')
+  assert.deepEqual(rare.map((h) => [h.chapter, h.paragraph]), [[1, 1], [1, 0]])
+
+  // 同分时保持扫描原序
+  const tied = searchContent(mk([['same text here', 'same text here']]), 'same')
+  assert.deepEqual(tied.map((h) => h.paragraph), [0, 1])
+
+  // 每章上限在排序后生效：保留得分最高的 2 条，而不是位置最靠前的 2 条
+  const capped = searchContent(mk([['x', 'x x', 'x x x x x']]), 'x', { perChapter: 2 })
+  assert.deepEqual(capped.map((h) => h.paragraph), [2, 1])
+})
+
 test('夹具搜索索引：可以搜到卷首与导读节选正文', () => {
   const index = JSON.parse(readFileSync(FIXTURE_INDEX, 'utf8'))
   const hlm = searchContent(index, '字字看来皆是血')

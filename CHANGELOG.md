@@ -2,6 +2,10 @@
 
 版本号规则：四包（reader-core、host-contract、dsh-books-reader、dsh-books-reader-client）统一版本，移动端同步对齐，由 `validate-packages.mjs` 校验；推送 `vX.Y.Z` 标签触发 `release.yml` 构建并发布四个 tarball 到 GitHub Release（配置 `NPM_TOKEN` 时同时发布 npm）。
 
+## 未发布
+
+- 搜索结果按相关性排序：多词 AND 子串匹配不变，段落按词频（饱和）× 词稀有度 × 篇幅归一打分，同分保持原序；替代原先按书/章节顺序返回。
+
 ## 0.3.0 — 2026-12-23
 
 自 `v0.2.0`（2026-12-18 monorepo 初版）以来的功能集大成版本。
