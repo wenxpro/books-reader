@@ -1,6 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import { gunzipSync } from 'node:zlib'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -291,6 +292,17 @@ test('提交的夹具模式：服务端只托管 reader-core 资源与白名单�
   const searchIndex = await indexRes.json()
   assert.equal(searchIndex.books.length, 2)
   assert.ok(searchIndex.books.some((book) => book.id === 'hongloumeng'))
+
+  // .gz 旁路与原 JSON 同源：解压后内容一致
+  for (const gzUrl of [
+    'http://host/books-reader/reader/data/relations.json.gz',
+    'http://host/books-reader/reader/data/search-index.json.gz',
+  ]) {
+    const gzRes = await resource(new Request(gzUrl))
+    assert.equal(gzRes.status, 200, gzUrl)
+    const plain = JSON.parse(gunzipSync(Buffer.from(await gzRes.arrayBuffer())).toString('utf8'))
+    assert.ok(Array.isArray(plain.books) || Array.isArray(plain.relations), gzUrl)
+  }
 
   const chapterUrl = 'http://host/books-reader/' + encodeURIComponent('红楼梦') + '/' + encodeURIComponent('脂评汇本') + '/' + encodeURIComponent('001-卷首.md')
   const chapter = await resource(new Request(chapterUrl))

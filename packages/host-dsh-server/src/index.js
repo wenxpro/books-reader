@@ -442,15 +442,17 @@ export function createStaticResource(getBooksDir, getMeta = null) {
         return res || textResponse(404, 'not found')
       }
 
-      if (assetRel === CONTENT_MANIFEST_URL || assetRel === CONTENT_RELATIONS_URL || assetRel === CONTENT_SEARCH_INDEX_URL) {
+      const baseAssetRel = assetRel.endsWith('.gz') ? assetRel.slice(0, -3) : assetRel
+      if (baseAssetRel === CONTENT_MANIFEST_URL || baseAssetRel === CONTENT_RELATIONS_URL || baseAssetRel === CONTENT_SEARCH_INDEX_URL) {
         const info = inspectBooksDir(currentDir())
         if (!info.valid) return textResponse(503, sourceErrorText(info))
-        const contentRel = assetRel === CONTENT_MANIFEST_URL
+        const baseContentRel = baseAssetRel === CONTENT_MANIFEST_URL
           ? info.manifestPath
-          : assetRel === CONTENT_RELATIONS_URL
+          : baseAssetRel === CONTENT_RELATIONS_URL
             ? relationsPathForManifest(info.manifestPath)
             : searchIndexPathForManifest(info.manifestPath)
-        if (!contentRel) return textResponse(404, 'not found')
+        if (!baseContentRel) return textResponse(404, 'not found')
+        const contentRel = assetRel.endsWith('.gz') ? baseContentRel + '.gz' : baseContentRel
         const res = await serveContainedFile(info.booksDir, contentRel, request, head)
         return res || textResponse(404, 'not found')
       }
