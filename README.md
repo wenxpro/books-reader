@@ -142,7 +142,7 @@ PYTHON=/path/to/python3 npm run e2e          # 默认 python3 未装 playwright 
 npm run e2e -- --only test_page_stack.py     # 单个脚本
 ```
 
-前置与参数见 [`e2e/README.md`](e2e/README.md)。这些用例不进入 `precommit.sh`；`.github/workflows/e2e.yml` 会在 push / PR 时检出固定提交的 `books-zh` 并运行全量回归。用例只访问本地预览与浏览器 localStorage，不访问外网。
+前置与参数见 [`e2e/README.md`](e2e/README.md)。这些用例不进入 `precommit.sh`，也不在 GitHub CI 运行（内容目录 `books-zh` 在 gitee 单仓库，GitHub runner 无法匿名拉取，不做镜像、不配令牌），需要时本地运行。用例只访问本地预览与浏览器 localStorage，不访问外网。
 
 ## 移动端 App（`apps/mobile`）
 
@@ -199,4 +199,4 @@ node scripts/e2e-host.mjs
 
 - 提升版本：同步修改根 `package.json`、四个 `packages/*/package.json`（以及 `reader-core/host-manifest.json` 的 `version`、`reader-core/package.json` 对契约包的依赖版本）与 `apps/mobile`（`package.json`、`package-lock.json`、iOS `MARKETING_VERSION`、Android `versionName`）；`validate-packages.mjs` 校验版本一致，`check-release-version.mjs vX.Y.Z` 校验 tag 与根/四包版本。
 - 推送 tag `vX.Y.Z` 触发 `.github/workflows/release.yml`：完整校验 → tag 校验 → 打包四个 tarball → GitHub Release；配置 `NPM_TOKEN` 时发布四个包到 npm。该流水线不构建移动端原生 App；移动端版本号随根版本同步，但 `build:web` / `cap sync` / Xcode 与 Android 签名构建仍需按 [`apps/mobile/README.md`](apps/mobile/README.md) 在本地或带平台工具链的流程完成。
-- push/PR 触发 `.github/workflows/verify.yml`（与 `precommit.sh` 等价的只读校验）和 `.github/workflows/e2e.yml`（Playwright WebKit 全量端到端回归）。
+- push/PR 触发 `.github/workflows/verify.yml`（与 `precommit.sh` 等价的只读校验）。Playwright e2e 不在 CI 运行，本地按需执行（见上文端到端回归）。

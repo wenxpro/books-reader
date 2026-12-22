@@ -124,9 +124,9 @@
 - 测试基线：
   - 单测 `node --test packages/reader-core/test/*.test.mjs`：全部通过（含 `chapter-render.test.mjs` 4 项；未设置 `BOOKS_DIR` 时完整书稿测试跳过 1 项）；
   - `sh scripts/precommit.sh`（构建 + sync-core + 四包契约/服务端/客户端/烟测 + 产物一致）通过；构建产物 `app.js` 约 396 KB / gzip 约 118 KB；
-  - Playwright WebKit 回归已收录到 `e2e/`，`npm run e2e` 7 个脚本 225 项全部通过（明细见 §6）；`.github/workflows/e2e.yml` 已配置在 push main/master / PR / 手动触发时检出固定提交的 `books-zh` 并运行全量回归（本地同口径已通过，GitHub 首次运行结果待核对）；
+  - Playwright WebKit 回归已收录到 `e2e/`，`npm run e2e` 7 个脚本 225 项全部通过（明细见 §6）；e2e 仅本地运行，不进 GitHub CI（`books-zh` 保持 gitee 单仓库、不镜像、不配拉取令牌，见 §8 收尾）；
   - 宿主：真实 DSH Desktop 0.3.0-rc.4（隔离 profile + 当前四包 + `fixtures/hongloumeng-mini`）运行 `npm run e2e:host` 通过（§8）；
-  - 真机：`0.2.0`（含 Ionic 按需瘦身）已用独立仓库 `books-zh` 全量内容构建安装到 iPad Air 5 并启动（见 `.notes/ios-device/README.md`）；2026-12-22 用 WDA/XCUITest 真实触摸脚本回归 21 项中 20 项通过（搜索/软键盘、长按系统选区菜单、划线与删除、朗读起停、旋转、按钮返回），边缘右滑系统返回脚本拖拽未触发、锁屏续播与飞行模式离线仍待真人按 `docs/manual-regression.md` 核对。
+  - 真机：`0.2.0`（含 Ionic 按需瘦身）已用独立仓库 `books-zh` 全量内容构建安装到 iPad Air 5 并启动（见 `.notes/ios-device/README.md`）；2026-12-22 用 WDA/XCUITest 真实触摸脚本回归 21 项中 20 项通过（搜索/软键盘、长按系统选区菜单、划线与删除、朗读起停、旋转、按钮返回），边缘右滑系统返回已真机手测通过，锁屏续播与飞行模式离线仍待真人按 `docs/manual-regression.md` 核对。
 - 后续可选：可访问性与交互润色；搜索索引按书拆分与排序（现为 18 MB 单文件全量加载）；继续清理未使用样式 / 资源或评估其他首屏优化。
 
 ## 6. 工程收尾：e2e 入仓、旧样式清理与构建警告（2026-12-22）
@@ -150,9 +150,10 @@
 
 ## 8. 收尾跟进：e2e CI、版本/文档同步与宿主 E2E（2026-12-22）
 
-- **e2e 进 CI**：新增 `.github/workflows/e2e.yml`（push main/master / PR / 手动触发，`ubuntu-24.04`，15 分钟超时）与 `e2e/requirements.txt`（`playwright==1.51.0`）：安装 workspace 依赖与 WebKit（`--with-deps`），从头检出公开内容仓库 `https://gitee.com/wenxpro/books-zh.git` 固定提交 `c28f1a5caaf65180a6c992024bf2b77f70ee400f`（`BOOKS_ZH_COMMIT`，带重试）作为 `BOOKS_DIR`，再执行 `npm run e2e`。e2e README / README / 本文档同步说明；本地 `npm run e2e` 7 个脚本 225 项通过。GitHub 首次运行结果待核对（本地通过不能替代 CI 结果）。
+- **e2e 进 CI**：新增 `.github/workflows/e2e.yml`（push main/master / PR / 手动触发，`ubuntu-24.04`，15 分钟超时）与 `e2e/requirements.txt`（`playwright==1.51.0`）：安装 workspace 依赖与 WebKit（`--with-deps`），从头检出公开内容仓库 `https://gitee.com/wenxpro/books-zh.git` 固定提交 `c28f1a5caaf65180a6c992024bf2b77f70ee400f`（`BOOKS_ZH_COMMIT`，带重试）作为 `BOOKS_DIR`，再执行 `npm run e2e`。e2e README / README / 本文档同步说明；本地 `npm run e2e` 7 个脚本 225 项通过。后续核对发现该 workflow 两次都在检出 `books-zh` 一步失败（gitee 拒绝 GitHub runner 匿名拉取，401），且决定内容不进 CI（不镜像、不配令牌），workflow 已撤下，见文末收尾条目。
 - **移动端版本对齐与发布边界**：`apps/mobile/package.json`、`package-lock.json`、iOS `MARKETING_VERSION`、Android `versionName` 统一为 `0.2.0`；`scripts/validate-packages.mjs` 增加四项一致性校验（`precommit.sh`、`verify.yml`、`release.yml` 均会执行）。README 与 `apps/mobile/README.md` 明确 `.github/workflows/release.yml` 只打包/发布四个 npm 包，移动端原生 App 仍需发版后本地 `build:web` + `cap sync` + 平台签名构建。
 - **文档漂移修正**：清理 README / 本文档中与实际测试数不符的固定计数（73 tests / 72 pass / 1 skip）；`apps/mobile/README.md` 选区工具条改为「5 个色点 + 复制 / 写笔记」；`packages/reader-core/index.html` meta description 更新为当前阅读器定位；`docs/host-seams.md` 的 0.1.x 29 项单测与 `embed/` 拼装描述标注为历史记录。
 - **宿主 E2E 更新与实跑**：Vue 3 + Ionic 迁移后 `scripts/e2e-host.mjs` 仍用旧 `#sheet-root` DOM，已同步为 `.sheet--search/.sheet--settings/.sheet--note/.sheet--hl-actions` 与 `ion-modal.show-modal`、`IonSearchbar` / `IonTextarea` 的 `ionInput` 事件、当前 `.rel-slide.is-active` 结构，并忽略 DSH inspector 的 `127.0.0.1:9231/ingest` 日志噪声。用隔离 `DSH_HOME`（复制 desktop profile、替换为当前四包 tarball、`booksDir` 指向夹具）启动 Desktop DSH 0.3.0-rc.4 后，`node scripts/e2e-host.mjs` 全部检查通过（主题桥与书架、全文搜索、目录切换入口、卷首阅读页、划线/笔记、关联气泡、导读节选、设置抽屉、PWA 隐藏、宿主 dark 主题联动、postMessage 刷新），并恢复宿主主题与阅读器状态。
-- **真机回归记录**：`0.2.0` 已用独立仓库 `books-zh`（22 本）构建安装到 iPad Air 5（databaseSequenceNumber 2240）；除 `devicectl` 无触摸注入外，另用 WDA/XCUITest 真实触摸脚本完成 21 项手点检查中 20 项（见 `docs/manual-regression.md` 的脚本验证状态）。未关闭：边缘右滑系统返回（脚本拖拽未触发，需真手指复核；代码已开 `allowsBackForwardNavigationGestures`）、锁屏续播、飞行模式离线。记录写入工作区 `.notes/ios-device/README.md`。
-- **Review 与文档审计跟进（2026-12-22）**：对 `e3b5782` / `2d073df` 做代码审查与文档漂移审计，结论为有条件通过（无已证实的必须修代码缺陷；条件为 GitHub e2e 首次运行结果核对、边缘右滑真机复核、锁屏/离线手测）。审计修正：本文档与 §8 的真机状态、搜索索引范围口径（仅版本章节正文，卷首序文等非章节文件不可搜，完整书库如此；夹具的卷首本身是章节故可搜）、`manual-regression.md` 的脚本验证状态标注、移动端验证记录补记。
+- **真机回归记录**：`0.2.0` 已用独立仓库 `books-zh`（22 本）构建安装到 iPad Air 5（databaseSequenceNumber 2240）；除 `devicectl` 无触摸注入外，另用 WDA/XCUITest 真实触摸脚本完成 21 项手点检查中 20 项（见 `docs/manual-regression.md` 的脚本验证状态）。未关闭：锁屏续播、飞行模式离线。边缘右滑系统返回已于同日真机手测通过（脚本合成拖拽未触发系手势合成问题，代码已开 `allowsBackForwardNavigationGestures`，以真手指为准）。记录写入工作区 `.notes/ios-device/README.md`。
+- **Review 与文档审计跟进（2026-12-22）**：对 `e3b5782` / `2d073df` 做代码审查与文档漂移审计，结论为有条件通过（无已证实的必须修代码缺陷；条件为 GitHub e2e 首次运行结果核对、边缘右滑真机复核、锁屏/离线手测——后两项已分别由「撤下 e2e CI」与「真机手测通过」关闭，锁屏/离线仍待手测）。审计修正：本文档与 §8 的真机状态、搜索索引范围口径（仅版本章节正文，卷首序文等非章节文件不可搜，完整书库如此；夹具的卷首本身是章节故可搜）、`manual-regression.md` 的脚本验证状态标注、移动端验证记录补记。
+- **e2e CI 撤下与边缘返回确认（2026-12-22）**：核对 GitHub 两次 e2e 运行均为 failure，日志显示检出 `books-zh` 时 gitee 返回 401（`could not read Username for 'https://gitee.com'`，拒绝 GitHub runner 匿名拉取；本地网络可匿名拉取）。决定：`books-zh` 保持 gitee 单仓库，不做 GitHub 镜像、不配拉取令牌、内容不进 CI；删除 `.github/workflows/e2e.yml`，e2e 改为本地按需运行（`requirements.txt` 保留作版本参考），README / e2e README 同步。边缘右滑系统返回已真机手测通过，脚本合成拖拽未触发为测试方法局限，不改代码。

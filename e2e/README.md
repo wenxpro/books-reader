@@ -45,7 +45,7 @@ npm run e2e -- --only test_page_stack.py
 
 ## CI
 
-`.github/workflows/e2e.yml` 在 push main/master / PR / 手动触发时运行全量回归（首次运行结果待核对，本地通过不能替代 CI 结果）：安装 `e2e/requirements.txt` 的 Playwright 与 WebKit（`--with-deps`），检出固定提交（`BOOKS_ZH_COMMIT`）的公开内容仓库 `https://gitee.com/wenxpro/books-zh.git` 作为 `BOOKS_DIR`，再执行 `npm run e2e`。书库或测试更新后，请同步更新 `BOOKS_ZH_COMMIT` 并在本地重跑全量回归。
+e2e 不在 GitHub CI 运行。原因：内容目录 `books-zh` 只在 gitee 单仓库（不镜像、不双推），而 GitHub runner 拉取 gitee 会被拒绝匿名访问（401）；配只读令牌的方案已评估，因内容不进 CI 而不采用，原 `.github/workflows/e2e.yml` 已撤下。发布前请在本地用完整内容目录重跑全量回归（`BOOKS_DIR` 指向本地 `books-zh`）。`requirements.txt` 保留其固定的 Playwright 版本作为本地安装参考。
 
 ## 说明
 
