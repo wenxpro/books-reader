@@ -85,6 +85,15 @@ if (await exists(searchPath)) {
   console.warn('警告：内容目录缺少 data/search-index.json（搜索不可用）；请先运行 build-data 重新生成。');
 }
 
+// 2b) 公共笔记（可选）：内容目录 data/public-notes/（build-data --notes 生成）整目录带进 www；
+//     阅读器从 reader/index.html 以 ../data/public-notes/ 读取。缺失时 App 内公共笔记不可用、其余正常。
+const publicNotesDir = path.join(CONTENT, 'data', 'public-notes');
+if (await exists(path.join(publicNotesDir, 'manifest.json'))) {
+  await cp(publicNotesDir, path.join(WWW, 'data', 'public-notes'), { recursive: true });
+} else {
+  console.warn('提示：内容目录未收录 data/public-notes/（公共笔记不可用）；用 build-data --notes <books-notes> 生成后重新构建。');
+}
+
 // 3) 书稿（原文 + 白话 + 导读正文）与书页链接目标
 const copied = new Set();
 async function copyContentFile(rel) {

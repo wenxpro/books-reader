@@ -78,6 +78,35 @@ export function relationsPathForManifest(manifestPath) {
   return manifestPath.slice(0, -'library.json'.length) + 'relations.json'
 }
 
+/** 与 library.json 同目录的 public-notes/ 目录（公共笔记清单与按书包）；非法返回 null。 */
+export function publicNotesDirForManifest(manifestPath = CONTENT_MANIFEST_URL) {
+  if (!isSafeContentPath(manifestPath)) return null
+  const dir = manifestPath.split('/').slice(0, -1).join('/')
+  return (dir ? dir + '/' : '') + 'public-notes'
+}
+
+/**
+ * 公共笔记清单（public-notes/manifest.json）声明的放行路径：
+ * 清单自身 + 每本书的全量包 / 精选包（文件名只允许简单文件名，拒绝路径分隔与 ..）。
+ * manifest 为解析后的清单对象（可为 null，此时只放行清单路径）。
+ */
+export function publicNotesAllowPaths(manifest, manifestPath = CONTENT_MANIFEST_URL) {
+  const dir = publicNotesDirForManifest(manifestPath)
+  if (!dir) return []
+  const out = [dir + '/manifest.json']
+  if (!manifest || typeof manifest !== 'object' || !manifest.books || typeof manifest.books !== 'object') return out
+  for (const entry of Object.values(manifest.books)) {
+    if (!entry || typeof entry !== 'object') continue
+    for (const key of ['annotations', 'bookmarks', 'curatedAnnotations', 'curatedBookmarks']) {
+      const file = entry[key]
+      if (typeof file !== 'string' || !file) continue
+      if (file.includes('/') || file.includes('\\') || file === '.' || file === '..') continue
+      out.push(dir + '/' + file)
+    }
+  }
+  return out
+}
+
 /** 与 library.json 同目录的 search-index.json 路径；非法返回 null。 */
 export function searchIndexPathForManifest(manifestPath) {
   if (!isSafeContentPath(manifestPath) || !manifestPath.endsWith('library.json')) return null
@@ -154,7 +183,7 @@ export function validateLibrary(data) {
  * 只放行：清单/关联文件本身、清单中声明的章节原文、白话译文与书页链接。
  * 宿主不得直接按请求 URL 读取内容目录里的其它文件（README、.git、包配置等）。
  */
-export function buildContentAllowList(library, manifestPath = CONTENT_MANIFEST_URL) {
+export function buildContentAllowList(library, manifestPath = CONTENT_MANIFEST_URL, extraAllowPaths = []) {
   const allow = new Set()
   if (isSafeContentPath(manifestPath)) {
     allow.add(manifestPath)
@@ -162,6 +191,10 @@ export function buildContentAllowList(library, manifestPath = CONTENT_MANIFEST_U
     if (relationsPath) { allow.add(relationsPath); allow.add(relationsPath + '.gz') }
     const searchIndexPath = searchIndexPathForManifest(manifestPath)
     if (searchIndexPath) { allow.add(searchIndexPath); allow.add(searchIndexPath + '.gz') }
+  }
+  // 额外放行项（如公共笔记清单与其声明的按书包；调用方须已校验来源）
+  for (const rel of extraAllowPaths || []) {
+    if (isSafeContentPath(rel)) allow.add(rel)
   }
   const books = library && Array.isArray(library.books) ? library.books : []
   for (const book of books) {

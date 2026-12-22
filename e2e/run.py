@@ -28,6 +28,7 @@ SCRIPTS = [
     'test_ionic_extra.py',
     'test_tts.py',
     'test_native_relation.py',
+    'test_public_notes.py',
 ]
 
 

@@ -42,6 +42,14 @@
         </div>
       </div>
       <div class="setting-row">
+        <span class="setting-label">公共笔记</span>
+        <div class="segmented" role="group" aria-label="公共笔记范围">
+          <button v-for="p in publicScopes" :key="p.value" type="button" class="seg-btn" data-action="set-public-notes"
+                  :data-value="p.value" :aria-pressed="settings.publicNotes === p.value ? 'true' : 'false'"
+                  @click="setPublicNotesScope(p.value)">{{ p.label }}</button>
+        </div>
+      </div>
+      <div class="setting-row">
         <span class="setting-label">朗读音色</span>
         <div class="voice-pick">
           <select class="setting-select" id="tts-voice" data-action="tts-voice" aria-label="朗读音色"
@@ -90,6 +98,7 @@ import { app, updateSettings, changeFontSize } from '../../core/app-state.js';
 import { readState, effectiveMode } from '../../core/reader.js';
 import { setTextMode, resetSettings } from '../../core/settings-actions.js';
 import { currentBookAnnotationGroups, openAnnotationsSheet } from '../../core/annotations.js';
+import { setPublicNotesScope } from '../../core/public-notes.js';
 import { openSheet } from '../../core/ui.js';
 import { openBackupSheet } from '../../core/backup.js';
 import {
@@ -117,6 +126,11 @@ const textModes = [
   { value: 'original', label: '原文' },
   { value: 'plain', label: '白话' },
   { value: 'parallel', label: '对照' },
+];
+const publicScopes = [
+  { value: 'off', label: '关闭' },
+  { value: 'curated', label: '精选' },
+  { value: 'all', label: '全部' },
 ];
 
 const settings = computed(function () { return app.state.settings; });

@@ -19,7 +19,8 @@
 └── data/                     生成物（勿手改）
     ├── library.json          阅读器清单（章节、链接、统计）
     ├── relations.json        校验并解析后的跨书关联
-    └── search-index.json     全文搜索索引（按段落文本；阅读器打开搜索时按需加载）
+    ├── search-index.json     全文搜索索引（按段落文本；阅读器打开搜索时按需加载）
+    └── public-notes/         公共笔记发布包（可选；build-data --notes <books-notes> 复制，manifest.json + 每书 *.json.gz）
 ```
 
 - 顶层只有带 `book.json` 的目录会被识别为书；`data/`、`links/`、`reader/`、`node_modules/`、`skills/`、`原文/` 与隐藏目录会被跳过。
@@ -154,7 +155,8 @@ node packages/reader-core/tools/build-data.mjs --root <content-dir>
 ```
 
 - 在 `books-reader` 仓库根目录执行；`--root` 可指向任意内容目录（也可写 `--root=<dir>`）。
-- 成功会写入 `<content-dir>/data/library.json`、`relations.json` 与 `search-index.json`（及同名 `.gz` 旁路压缩文件，阅读器优先拉 `.gz` 解压，失败回退原 JSON），并打印每本书的章节数、总字数、关联条数与搜索索引状态。已有内容目录重新运行 `build-data` 即可补齐 `.gz`；不补齐时阅读器仍走原 JSON，功能不变。
+- 成功会写入 `<content-dir>/data/library.json`、`relations.json` 与 `search-index.json`（及同名 `.gz` 旁路压缩文件，阅读器优先拉 `.gz` 解压，失败回退原 JSON），并打印每本书的章节数、总字数、关联条数与搜索索引状态。
+- `--notes <books-notes 仓库目录>`（可选）：把该仓库 `packs/manifest.json` 及其声明的按书 `.json.gz`（全量包与精选包）复制到 `<content-dir>/data/public-notes/`；不传时保留已有 `data/public-notes/` 不动。公共笔记格式、贡献与精选规则见 books-notes 仓库的 `docs/schema.md` 与 `CONTRIBUTING.md`；阅读器只读消费发布包，锚点在构建侧校验。已有内容目录重新运行 `build-data` 即可补齐 `.gz`；不补齐时阅读器仍走原 JSON，功能不变。
 - 任何结构错误（缺 book.json 字段、章节编号不连续、缺 H1、白话段落数不一致、锚点越界/匹配不到/多处匹配、JSON 语法错误、ID 重复等）都会以非零退出码终止，不写入半成品。
 - `library.json` 里每章记录 `n / label / name / file`（有白话时增加 `plainFile`）；`file`/`plainFile` 是相对阅读器入口的 `../<内容目录内路径>`，由服务端映射到内容文件，不要手改这些路径。
 - 清单另记录每版 `chapterCount`、`totalChars`（汉字数）与每 10 章一组的 `groups`。

@@ -5,7 +5,7 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 import {
-  CONTENT_MANIFEST_URL, toContentPath, validateLibrary, buildContentAllowList,
+  CONTENT_MANIFEST_URL, toContentPath, validateLibrary, buildContentAllowList, publicNotesAllowPaths,
 } from '../../host-contract/index.js'
 import { parseChapterMarkdown } from '../lib/markdown.js'
 
@@ -97,15 +97,17 @@ test('夹具跨书关联：锚点可匹配、目标段落存在', () => {
 })
 
 test('内容白名单只放行夹具声明的书稿、书页链接与清单/关联文件', () => {
-  const allow = buildContentAllowList(library, CONTENT_MANIFEST_URL)
+  const publicNotes = JSON.parse(readFileSync(path.join(FIXTURE, 'data', 'public-notes', 'manifest.json'), 'utf8'))
+  const allow = buildContentAllowList(library, CONTENT_MANIFEST_URL, publicNotesAllowPaths(publicNotes, CONTENT_MANIFEST_URL))
   for (const rel of [
     'data/library.json', 'data/relations.json',
+    'data/public-notes/manifest.json', 'data/public-notes/hongloumeng.json.gz', 'data/public-notes/hongloumeng.curated.json.gz',
     '红楼梦/脂评汇本/001-卷首.md', '红楼梦/README.md',
     '红楼梦导读/正文/001-第一回精读一.md', '红楼梦导读/README.md',
   ]) {
     assert.ok(allow.has(rel), '应放行 ' + rel)
   }
-  for (const rel of ['README.md', 'links/hongloumeng-mini.jsonl', '红楼梦/book.json', '.git/config']) {
+  for (const rel of ['README.md', 'links/hongloumeng-mini.jsonl', '红楼梦/book.json', '.git/config', 'data/public-notes/unknown.json.gz']) {
     assert.equal(allow.has(rel), false, '不应放行 ' + rel)
   }
 })

@@ -68,6 +68,16 @@ test('server.mjs：本地预览服务托管 reader-core、映射内容清单并�
     assert.equal(search.books.length, 2)
     assert.ok(search.books[0].editions[0].chapters[0].paragraphs.length > 0)
 
+    // 公共笔记（books-notes 发布包）：清单与声明的按书包放行，未声明的仍 404
+    const pubManifest = await (await fetch(base + '/data/public-notes/manifest.json')).json()
+    assert.equal(pubManifest.schemaVersion, 1)
+    assert.equal(pubManifest.books.hongloumeng.annotationsCount, 2)
+    const pubPack = await fetch(base + '/data/public-notes/hongloumeng.json.gz')
+    assert.equal(pubPack.status, 200)
+    assert.ok((await pubPack.arrayBuffer()).byteLength > 0)
+    assert.equal((await fetch(base + '/data/public-notes/hongloumeng.curated.json.gz')).status, 200)
+    assert.equal((await fetch(base + '/data/public-notes/undeclared.json.gz')).status, 404)
+
     const chapter = await fetch(base + '/' + encodeURIComponent('红楼梦') + '/' + encodeURIComponent('脂评汇本') + '/' + encodeURIComponent('001-卷首.md'))
     assert.equal(chapter.status, 200)
     assert.match(await chapter.text(), /戚蓼生序/)

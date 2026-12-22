@@ -120,11 +120,11 @@
 
 ## 5. 当前状态与下一步
 
-- 已完成：划线交互（§1，`2026.12.22e`）、页面栈（§4，`2026.12.22f`）、Vite + Vue 3 + Ionic 9 全量迁移（§2 / §3，`2026.12.22g`，未引入 Vant 4）、工程收尾（§6）、Ionic 按需瘦身（§7）。
+- 已完成：划线交互（§1，`2026.12.22e`）、页面栈（§4，`2026.12.22f`）、Vite + Vue 3 + Ionic 9 全量迁移（§2 / §3，`2026.12.22g`，未引入 Vant 4）、工程收尾（§6）、Ionic 按需瘦身（§7）、压缩打包与搜索排序（§8）、公共笔记接入（§9）。
 - 测试基线：
   - 单测 `node --test packages/reader-core/test/*.test.mjs`：全部通过（含 `chapter-render.test.mjs` 4 项；未设置 `BOOKS_DIR` 时完整书稿测试跳过 1 项）；
   - `sh scripts/precommit.sh`（构建 + sync-core + 四包契约/服务端/客户端/烟测 + 产物一致）通过；构建产物 `app.js` 约 396 KB / gzip 约 118 KB；
-  - Playwright WebKit 回归已收录到 `e2e/`，`npm run e2e` 7 个脚本 225 项全部通过（明细见 §6）；e2e 仅本地运行，不进 GitHub CI（`books-zh` 保持 gitee 单仓库、不镜像、不配拉取令牌，见 §8 收尾）；
+  - Playwright WebKit 回归已收录到 `e2e/`，`npm run e2e` 8 个脚本 248 项全部通过（§6 历史 7 个 225 项；新增 `test_public_notes.py` 23 项，见 §9）；e2e 仅本地运行，不进 GitHub CI（`books-zh` 保持 gitee 单仓库、不镜像、不配拉取令牌，见 §8 收尾）；
   - 宿主：真实 DSH Desktop 0.3.0-rc.4（隔离 profile + 当前四包 + `fixtures/hongloumeng-mini`）运行 `npm run e2e:host` 通过（§8）；
   - 真机：`0.2.0`（含 Ionic 按需瘦身）已用独立仓库 `books-zh` 全量内容构建安装到 iPad Air 5 并启动（见 `.notes/ios-device/README.md`）；2026-12-22 用 WDA/XCUITest 真实触摸脚本回归 21 项中 20 项通过（搜索/软键盘、长按系统选区菜单、划线与删除、朗读起停、旋转、按钮返回），边缘右滑系统返回、锁屏续播与飞行模式离线均已真机手测通过。
 - 后续可选：可访问性与交互润色；搜索索引按书拆分与排序（现为 18 MB 单文件全量加载）；继续清理未使用样式 / 资源或评估其他首屏优化。
@@ -159,3 +159,13 @@
 - **e2e CI 撤下与边缘返回确认（2026-12-22）**：核对 GitHub 两次 e2e 运行均为 failure，日志显示检出 `books-zh` 时 gitee 返回 401（`could not read Username for 'https://gitee.com'`，拒绝 GitHub runner 匿名拉取；本地网络可匿名拉取）。决定：`books-zh` 保持 gitee 单仓库，不做 GitHub 镜像、不配拉取令牌、内容不进 CI；删除 `.github/workflows/e2e.yml`，e2e 改为本地按需运行（`requirements.txt` 保留作版本参考），README / e2e README 同步。边缘右滑系统返回已真机手测通过，脚本合成拖拽未触发为测试方法局限，不改代码。
 - **搜索/关联压缩打包（2026-12-23）**：索引与关联的体积大头在段落原文文本（`search-index.json` 18 MB、`relations.json` 4.3 MB，gzip 后约 8.4 / 1.3 MB）。改动：`build-data` 同产 `.json.gz` 旁路；新增 `lib/fetch-gz.js`（优先 `.gz` 解压、失败回退原 JSON，搜索与关联共用）；宿主契约白名单与预览服务器放行 `.gz`；移动端 `build-web` 只把压缩版打进 `www`（58 MB → 45 MB），代价是包内搜索/关联解压依赖 `DecompressionStream`（iOS 17+ 与现代 Android WebView，低版本仅搜索/关联不可用、阅读不受影响）。查询语义不变（多词 AND 子串、书序返回），结果排序留待后续按命中词频优化。验证：新增 `fetch-gz` 单测 4 项、`precommit.sh` 全过、全量 e2e 225 项在带 `.gz` 的内容副本上通过（多关联拦截测试同步适配 `.gz` 路由）、移动端 `www` 在 WebKit 中实测搜索返回 17 条；iPad 重装回归见工作区记录。
 - **搜索相关性排序（2026-12-23）**：`lib/search.js` 的 `searchContent()` 改为全量扫描后按 BM25 式分数（词频饱和 × 稀有度 × 篇幅归一，文档频率查询时统计）降序返回，同分保序，之后再套每章上限与总数上限；多词 AND 子串语义与索引格式不变。真实索引上「通灵宝玉」首位由第一回序文变为第八回（密集提及段）、「林黛玉」首位为第三十回相关段；新增排序单测，全量 e2e 与 iPad 冒烟见工作区记录。下次发版建议随本项升 `0.3.1`。
+
+## 9. 公共笔记接入：books-notes 发布包、正文公共层、广场与抄入（2026-12-23）
+
+- **数据来源**：独立公共仓 [`books-notes`](https://github.com/wenxpro/books-notes)（所有人可投稿、维护者精选审核，schema v1）构建好的 `packs/`（`manifest.json` + 每书全量包 / 精选包 `.json.gz`）。阅读器不访问远程 GitHub；`build-data --notes <books-notes 目录>` 把清单与分包复制到内容目录 `data/public-notes/`，随内容目录一起由本地预览 / DSH 白名单 / 移动端 `build-web` 分发，离线可用。
+- **契约与服务端**：`host-contract` 新增 `publicNotesDirForManifest`、`publicNotesAllowPaths`（只放行清单与声明的简单文件名，拒绝路径穿越），`buildContentAllowList` 接受额外放行项；预览服务器与 DSH 服务端每次按 `data/public-notes/manifest.json` 的内容与 mtime 重建白名单并同步缓存失效。
+- **设置与加载**：`settings.publicNotes` 三档 `off / curated / all`（默认 `off`，随本地设置持久化）。`lib/fetch-gz.js` 增加 `fetchGzJson`（直接解压 `.gz`，无 `DecompressionStream` 时明确报错）；`src/core/public-notes.js` 按 `bookId@scope` 缓存清单与分包，正文进入阅读页或切换范围时按当前范围加载。
+- **正文公共层**：`chapter-render.js` 在既有优先级（跨书关联 `xref` > 我的 `user-hl`）之后叠加 `public-hl`：透明底 + 虚线 + 末段 `data-by` 署名角标（`::after`，不进入选中文本），同锚点多条合并为一条并显示 `名字 +N`，本地我的划线优先覆盖。点公共划线打开「公共笔记」面板（`sheet--public-note`），列署名 / 摘录 / 笔记 / 剧透折叠 / 抄入。
+- **抄入我的笔记**：本地动作，生成同锚点的普通本地划线（`note` 末尾固定追加 `— 署名（公共笔记）`，颜色沿用），已有本地划线时不覆盖；抄入书签写成本地书签。不回传、不计数。
+- **广场**：「笔记与划线」面板新增「我的 / 广场」tab（原有「我的」行为与文案不变）；广场默认「精选」，可切「全部投稿」，支持按书 / 贡献者 / 颜色 / 关键词筛选，卡片展示摘录 + 笔记 + 署名 + 位置，点击跳回正文对应段落；卡片上可直接抄入笔记或书签。
+- **测试与验证**：`test/public-notes.test.mjs`（归一化 / 分组 / 署名角标 / 抄入出处 / 广场筛选）、`chapter-render.test.mjs` 公共层渲染与优先级、`fetch-gz.test.mjs` 直接解压、契约与两个服务端白名单 / 404 测试；`e2e/test_public_notes.py` 23 项（路由注入公共包并屏蔽该上下文 SW）；`scripts/e2e-host.mjs` 增加嵌入宿主下的公共层 + 面板 + 抄入检查。不做社交后端（点赞 / 评论 / 关注 / 时间线）；app 内不做自动拉取远程更新，更新公共笔记需重新运行 `build-data --notes` 构建。

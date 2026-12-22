@@ -52,3 +52,20 @@ test('fetchJsonGz：.gz 与原 JSON 都失败时抛错', async () => {
   const impl = fakeFetch({ gzStatus: 404, rawStatus: 500 })
   await assert.rejects(() => fetchJsonGz('data/search-index.json', impl), /HTTP 500/)
 })
+
+test('fetchGzJson：直接解压 .gz 文件，404 或无解压能力时抛错', async () => {
+  const { fetchGzJson } = await import('../lib/fetch-gz.js')
+  const impl = async (url) => {
+    assert.equal(url, 'data/public-notes/hlm.json.gz')
+    return { ok: true, status: 200, body: new Blob([gzipSync(JSON.stringify(DATA))]).stream() }
+  }
+  assert.deepEqual(await fetchGzJson('data/public-notes/hlm.json.gz', impl), DATA)
+  await assert.rejects(() => fetchGzJson('data/public-notes/hlm.json.gz', async () => ({ ok: false, status: 404 })), /HTTP 404/)
+  const saved = globalThis.DecompressionStream
+  globalThis.DecompressionStream = undefined
+  try {
+    await assert.rejects(() => fetchGzJson('data/public-notes/hlm.json.gz', impl), /不支持解压/)
+  } finally {
+    globalThis.DecompressionStream = saved
+  }
+})

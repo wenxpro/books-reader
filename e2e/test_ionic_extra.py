@@ -68,7 +68,7 @@ with sync_playwright() as p:
     check("S9 设置页切对照模式", page.locator(".chapter-body").evaluate("el => el.classList.contains('chapter-body--parallel')") and page.locator(".para-pair").count() == 80)
     # 重置
     page.locator('[data-action="reset-settings"]').click(); page.wait_for_timeout(350)
-    check("S10 恢复默认设置", state(page)["settings"] == {"theme": "paper", "fontSize": 18, "lineHeight": 1.9, "fontFamily": "serif", "ttsRate": 1, "ttsVoice": "", "textMode": "original"} and page.evaluate("() => document.documentElement.dataset.theme") == "paper" and not page.locator(".chapter-body").evaluate("el => el.classList.contains('chapter-body--plain')"))
+    check("S10 恢复默认设置", state(page)["settings"] == {"theme": "paper", "fontSize": 18, "lineHeight": 1.9, "fontFamily": "serif", "ttsRate": 1, "ttsVoice": "", "textMode": "original", "publicNotes": "off"} and page.evaluate("() => document.documentElement.dataset.theme") == "paper" and not page.locator(".chapter-body").evaluate("el => el.classList.contains('chapter-body--plain')"))
     # Escape 关闭面板
     page.keyboard.press("Escape"); page.wait_for_timeout(500)
     check("S11 Escape 关闭底部面板", sheet_hidden(page))

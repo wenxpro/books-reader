@@ -80,3 +80,28 @@ test('chapter-render: 无关联 / 无划线时输出保持纯文本转义', () =
   const html = chapterBodyHtml('original', ['a < b & "c"'], null, [], [])
   assert.equal(html, '<div class="chapter-body"><p data-p="0">a &lt; b &amp; &quot;c&quot;</p></div>')
 })
+
+test('chapter-render: 公共划线层虚线渲染、本地划线优先、署名只在末段、关联优先', () => {
+  const text = '一二三四五六七八九十'
+  const pub = [{ key: 'hlm|hj|1|0|2|6', start: 2, end: 6, color: 'sky', count: 2, by: 'Alice +1' }]
+  const html = decorateInnerHtml(text, [], [], pub)
+  assert.match(html, /<mark class="public-hl is-multi" data-color="sky" role="button" tabindex="0" data-action="open-public-note" data-pub="hlm\|hj\|1\|0\|2\|6" data-by="Alice \+1">三四五六<\/mark>七八九十/)
+  assert.equal((html.match(/data-by=/g) || []).length, 1)
+
+  // 本地我的划线与公共层重叠：本地优先，公共层只在未覆盖片段生效
+  const mine = [{ id: 'm1', start: 2, end: 4, color: 'amber', note: '我的' }]
+  const mixed = decorateInnerHtml(text, [], mine, pub)
+  assert.match(mixed, /<mark class="user-hl has-note" data-color="amber"[^>]*data-hl="m1">三四<\/mark>/)
+  assert.match(mixed, /<mark class="public-hl is-multi"[^>]*>五六<\/mark>/)
+  assert.ok(!/data-pub="hlm\|hj\|1\|0\|2\|6">三四/.test(mixed))
+
+  // 关联锚点优先于公共层
+  const eps = [{ relId: 'rel-1', paragraph: 0, start: 3, end: 5, exact: '四五' }]
+  const relHtml = decorateInnerHtml(text, eps, [], pub)
+  assert.match(relHtml, /<mark class="xref"[^>]*>四五<\/mark>/)
+
+  // 正文整章接入公共层
+  const chapter = chapterBodyHtml('original', [text], null, [], [], [{ paragraph: 0, key: 'k', start: 2, end: 6, color: 'rose', count: 1, by: 'Bob' }])
+  assert.match(chapter, /data-action="open-public-note" data-pub="k"/)
+  assert.match(chapter, /data-by="Bob"/)
+})

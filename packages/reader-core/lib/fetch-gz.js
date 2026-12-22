@@ -9,6 +9,16 @@ async function fetchJsonRaw(fetchImpl, url) {
   return res.json();
 }
 
+/** 直接读取一个 .gz 压缩的 JSON 文件（不存在原 JSON 回退）；无 DecompressionStream 时抛错。 */
+export async function fetchGzJson(url, fetchImpl) {
+  if (typeof DecompressionStream === 'undefined') throw new Error('当前系统不支持解压 .gz');
+  const doFetch = fetchImpl || ((...args) => fetch(...args));
+  const res = await doFetch(url, { cache: 'no-cache' });
+  if (!res.ok) throw new Error('HTTP ' + res.status);
+  const text = await new Response(res.body.pipeThrough(new DecompressionStream('gzip'))).text();
+  return JSON.parse(text);
+}
+
 export async function fetchJsonGz(url, fetchImpl) {
   const doFetch = fetchImpl || ((...args) => fetch(...args));
   if (typeof DecompressionStream !== 'undefined') {

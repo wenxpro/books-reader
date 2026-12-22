@@ -1,0 +1,23 @@
+{
+  "schemaVersion": 1,
+  "booksCommit": "fixture",
+  "generatedAt": "2026-12-22T00:00:00Z",
+  "books": {
+    "hongloumeng": {
+      "annotations": "hongloumeng.json.gz",
+      "annotationsCount": 2,
+      "bookmarksCount": 1,
+      "curatedAnnotations": "hongloumeng.curated.json.gz",
+      "curatedAnnotationsCount": 1,
+      "curatedBookmarksCount": 0,
+      "contributors": [
+        {
+          "id": "fixture",
+          "name": "夹具读者",
+          "annotations": 2,
+          "bookmarks": 1
+        }
+      ]
+    }
+  }
+}

@@ -17,7 +17,7 @@ host-manifest.json       宿主契约（books-reader-host/1）：入口、宿主
 lib/search.js            全文搜索纯函数（多词 AND、摘要、命中高亮）
 sw.js / manifest.webmanifest / icons   独立 PWA 外壳
 server.mjs               本地预览 / 局域网静态服务（--content <内容目录>，依赖 host-contract 校验白名单）
-tools/build-data.mjs     从内容目录生成 data/library.json、data/relations.json 与 data/search-index.json（及 relations/search-index 的 .gz 旁路）
+tools/build-data.mjs     从内容目录生成 data/library.json、data/relations.json 与 data/search-index.json（及 .gz 旁路）；--notes <books-notes> 可复制公共笔记发布包到 data/public-notes/
 test/                    路由/状态/Markdown/TTS/主题宿主/协议/夹具测试 + content.test.mjs（设置 BOOKS_DIR 时跑完整书稿校验）
 vendor/capacitor.js      原生 App 桥接（Capacitor）
 vite.config.js           Vite 构建配置（入口 src/main.js → 先输出 .vite-out/，再拷回固定文件名 app.js + vendor/ionic.css）

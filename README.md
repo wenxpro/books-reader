@@ -2,11 +2,13 @@
 
 `books-reader` 是阅读器、宿主契约、DeepSeek Harness（DSH）插件与移动端 App 的统一仓库（npm workspaces monorepo）。阅读器不内置书稿，而是读取一个**外部内容目录**（`data/library.json`、分回 Markdown、`links/`）实时展示；内容目录的格式规范见 [`docs/content-authoring.md`](docs/content-authoring.md)。
 
+可选接入公共笔记：内容目录的 `data/public-notes/`（由 `build-data --notes <books-notes 仓库>` 从 [books-notes](https://github.com/wenxpro/books-notes) 的发布包复制）提供所有人的公共划线与书签。阅读器默认关闭，设置里可切「精选 / 全部」；正文以虚线公共层叠加（本地划线优先），点开可看署名 / 摘录 / 笔记并「抄入我的笔记」（保留出处行），「笔记与划线」面板的「广场」tab 按书 / 贡献者 / 颜色 / 关键词浏览全部投稿。
+
 ## 目录结构
 
 ```text
 books-reader/
-├── package.json                      workspaces: ["packages/*"]，统一版本 0.2.0
+├── package.json                      workspaces: ["packages/*"]，版本由 validate-packages / release 校验统一
 ├── packages/
 │   ├── host-contract/                @wenxpro/books-reader-host-contract
 │   │   └── index.js                  契约 books-reader-host/1：路由、内容清单/白名单、嵌入协议、校验函数
@@ -17,7 +19,7 @@ books-reader/
 │   │   ├── host/                     DSH 嵌入模式：dsh-base.css、dsh-final.css、dsh-embed.js
 │   │   ├── host-manifest.json        宿主模式声明（契约、入口、样式顺序、协议）
 │   │   ├── server.mjs                本地预览 / 局域网静态服务（--content <内容目录>）
-│   │   ├── tools/build-data.mjs      从内容目录生成 data/library.json 与 relations.json
+│   │   ├── tools/build-data.mjs      线上数据构建：library.json / relations / search-index（.gz）与可选公共笔记包
 │   │   └── test/                     路由/状态/Markdown/TTS/主题宿主/协议/夹具/可选完整书稿测试
 │   ├── host-dsh-server/              @wenxpro/dsh-books-reader（DSH 服务端插件）
 │   │   ├── src/index.js              /books-reader 路由、白名单、状态 API、/books 命令
@@ -134,7 +136,7 @@ sh scripts/precommit.sh          # 加 --clean 强制重装依赖
 
 ### 端到端回归（Playwright WebKit，可选）
 
-浏览器端回归脚本收录在 `e2e/`，覆盖选区工具条与 5 色划线、笔记与划线列表、全局列表与分类命名、页面栈与系统返回、设置 / 书签 / 搜索 / 备份 / 390 移动布局、假 SpeechSynthesis 与原生 TTS 桩、多关联气泡，共 7 个脚本 225 项断言。需要完整内容目录（至少含红楼梦、金瓶梅、变形记及导读、君主论）：
+浏览器端回归脚本收录在 `e2e/`，覆盖选区工具条与 5 色划线、笔记与划线列表、全局列表与分类命名、页面栈与系统返回、设置 / 书签 / 搜索 / 备份 / 390 移动布局、假 SpeechSynthesis 与原生 TTS 桩、多关联气泡、公共笔记（虚线层 / 广场 / 抄入），共 8 个脚本 248 项断言。需要完整内容目录（至少含红楼梦、金瓶梅、变形记及导读、君主论）：
 
 ```sh
 npm run e2e                                  # 默认取同级 ../books-zh，或设置 BOOKS_DIR
@@ -142,7 +144,7 @@ PYTHON=/path/to/python3 npm run e2e          # 默认 python3 未装 playwright 
 npm run e2e -- --only test_page_stack.py     # 单个脚本
 ```
 
-前置与参数见 [`e2e/README.md`](e2e/README.md)。这些用例不进入 `precommit.sh`，也不在 GitHub CI 运行（内容目录 `books-zh` 在 gitee 单仓库，GitHub runner 无法匿名拉取，不做镜像、不配令牌），需要时本地运行。用例只访问本地预览与浏览器 localStorage，不访问外网。
+前置与参数见 [`e2e/README.md`](e2e/README.md)。这些用例不进入 `precommit.sh`，也不在 GitHub CI 运行（内容目录 `books-zh` 在 gitee 单仓库，GitHub runner 无法匿名拉取，不做镜像、不配令牌），需要时本地运行。用例只访问本地预览与浏览器 localStorage，不访问外网。用未重新生成 `.gz` 的原样 `books-zh` 目录直接跑全量会因 `.gz` 探测 404 触发「无页面错误」断言失败，先对其运行新版 `build-data`（见 `e2e/README.md`）。
 
 ## 移动端 App（`apps/mobile`）
 

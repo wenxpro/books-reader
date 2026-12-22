@@ -24,7 +24,7 @@ import {
   CONTRACT, BOOKS_JSON_CONTRACT, ROUTE_PREFIX, READER_ENTRY, STATUS_ENTRY,
   CONTENT_MANIFEST_CANDIDATES, CONTENT_MANIFEST_URL, CONTENT_RELATIONS_URL, CONTENT_SEARCH_INDEX_URL,
   isSafeContentPath, relationsPathForManifest, searchIndexPathForManifest, validateLibrary, buildContentAllowList,
-  validateHostManifest,
+  publicNotesDirForManifest, publicNotesAllowPaths, validateHostManifest,
 } from '../lib/host-contract.js'
 
 export const name = '@wenxpro/dsh-books-reader'
@@ -155,7 +155,24 @@ function findManifest(absDir) {
     const file = path.join(absDir, ...candidate.split('/'))
     const entry = loadManifestFile(file)
     if (entry.exists) {
-      if (entry.ok && !entry.allow) entry.allow = buildContentAllowList(entry.data, candidate)
+      if (entry.ok) {
+        // 白名单叠加公共笔记清单声明的按书包；清单变动时重建白名单
+        const dirRel = publicNotesDirForManifest(candidate)
+        const notesFile = dirRel ? path.join(absDir, ...dirRel.split('/'), 'manifest.json') : ''
+        let sig = ''
+        let notesManifest = null
+        if (notesFile) {
+          try {
+            const st = statSync(notesFile)
+            sig = st.mtimeMs + ':' + st.size
+            try { notesManifest = JSON.parse(readFileSync(notesFile, 'utf8')) } catch { /* 损坏清单不放大白名单 */ }
+          } catch { /* 未收录公共笔记 */ }
+        }
+        if (!entry.allow || entry.publicNotesSig !== sig) {
+          entry.allow = buildContentAllowList(entry.data, candidate, publicNotesAllowPaths(notesManifest, candidate))
+          entry.publicNotesSig = sig
+        }
+      }
       return { candidate, file, entry }
     }
   }

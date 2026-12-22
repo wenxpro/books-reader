@@ -8,6 +8,7 @@ import {
   CONTRACT, BOOKS_JSON_CONTRACT, ROUTE_PREFIX, READER_ENTRY, STATUS_ENTRY,
   CONTENT_MANIFEST_CANDIDATES, CONTENT_MANIFEST_URL, CONTENT_RELATIONS_URL, CONTENT_SEARCH_INDEX_URL, EMBED_PROTOCOL,
   isSafeContentPath, toContentPath, relationsPathForManifest, searchIndexPathForManifest,
+  publicNotesDirForManifest, publicNotesAllowPaths,
   validateLibrary, buildContentAllowList, validateHostManifest,
 } from '../index.js'
 
@@ -136,6 +137,34 @@ test('buildContentAllowList：只放行清单与声明的书稿/译文/书页链
   assert.ok(legacy.has('reader/data/library.json'))
   assert.ok(legacy.has('reader/data/relations.json'))
   assert.ok(legacy.has('reader/data/search-index.json'))
+})
+
+test('公共笔记目录与白名单路径：只放行清单声明的简单文件名，拒绝路径穿越', () => {
+  assert.equal(publicNotesDirForManifest('data/library.json'), 'data/public-notes')
+  assert.equal(publicNotesDirForManifest('reader/data/library.json'), 'reader/data/public-notes')
+  assert.equal(publicNotesDirForManifest('../evil.json'), null)
+  assert.deepEqual(publicNotesAllowPaths(null, 'data/library.json'), ['data/public-notes/manifest.json'])
+  const paths = publicNotesAllowPaths({
+    books: {
+      hlm: {
+        annotations: 'hlm.json.gz',
+        bookmarks: 'hlm-bm.json.gz',
+        curatedAnnotations: 'hlm.curated.json.gz',
+        curatedBookmarks: '../escape.json.gz',
+      },
+    },
+  }, 'data/library.json')
+  assert.deepEqual(paths, [
+    'data/public-notes/manifest.json',
+    'data/public-notes/hlm.json.gz',
+    'data/public-notes/hlm-bm.json.gz',
+    'data/public-notes/hlm.curated.json.gz',
+  ])
+  const allow = buildContentAllowList(sampleLibrary(), 'data/library.json', paths)
+  assert.ok(allow.has('data/public-notes/hlm.json.gz'))
+  assert.ok(allow.has('data/public-notes/hlm.curated.json.gz'))
+  assert.equal(allow.has('data/public-notes/escape.json.gz'), false)
+  assert.equal(publicNotesAllowPaths({ books: { x: { annotations: 'sub/file.gz' } } }, 'data/library.json').includes('data/public-notes/sub/file.gz'), false)
 })
 
 test('reader-core host-manifest.json 符合契约且版本与包一致', () => {

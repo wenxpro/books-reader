@@ -27,6 +27,7 @@ const SHELL_URLS = [
   './lib/tts-native.js',
   './lib/host-bridge.js',
   './lib/fetch-gz.js',
+  './lib/public-notes.js',
   './lib/selection-bar.js',
   './lib/annotation-list.js',
   './lib/selection-menu.js',

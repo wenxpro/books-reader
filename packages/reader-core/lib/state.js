@@ -23,7 +23,13 @@ export const DEFAULT_SETTINGS = Object.freeze({
   ttsRate: 1,
   ttsVoice: '',
   textMode: 'original',
+  publicNotes: 'off',
 });
+
+export const PUBLIC_NOTES_SCOPES = ['off', 'curated', 'all'];
+export function normalizePublicNotesScope(value) {
+  return PUBLIC_NOTES_SCOPES.includes(value) ? value : 'off';
+}
 
 export const HIGHLIGHT_COLORS = ['amber', 'rose', 'sage', 'sky', 'lilac'];
 export const DEFAULT_HIGHLIGHT_COLOR = 'amber';
@@ -142,6 +148,7 @@ export function normalizeState(raw) {
     ttsRate: TTS_RATES.includes(Number(s.ttsRate)) ? Number(s.ttsRate) : DEFAULT_SETTINGS.ttsRate,
     ttsVoice: typeof s.ttsVoice === 'string' ? s.ttsVoice.slice(0, 200) : DEFAULT_SETTINGS.ttsVoice,
     textMode: TEXT_MODES.includes(s.textMode) ? s.textMode : DEFAULT_SETTINGS.textMode,
+    publicNotes: normalizePublicNotesScope(s.publicNotes),
   };
 
   if (raw.progress && typeof raw.progress === 'object') {

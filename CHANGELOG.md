@@ -2,6 +2,11 @@
 
 版本号规则：四包（reader-core、host-contract、dsh-books-reader、dsh-books-reader-client）统一版本，移动端同步对齐，由 `validate-packages.mjs` 校验；推送 `vX.Y.Z` 标签触发 `release.yml` 构建并发布四个 tarball 到 GitHub Release（配置 `NPM_TOKEN` 时同时发布 npm）。
 
+## 未发布
+
+- 公共笔记（books-notes）接入：设置新增「公共笔记」三档（关闭 / 精选 / 全部，默认关闭）；正文以虚线公共层叠加他人划线与署名角标（本地划线优先、同锚点合并、剧透折叠），点开可看摘录与笔记并「抄入我的笔记」（保留出处行）；「笔记与划线」面板新增「广场」tab，按书 / 贡献者 / 颜色 / 关键词浏览精选或全部投稿并跳回正文，可抄入书签。
+- 构建 `build-data --notes <books-notes>` 把公共笔记发布包复制进内容目录 `data/public-notes/`；预览 / DSH 服务端白名单放行并随清单更新，移动端 `build-web` 一并打包；未收录公共笔记时功能不可用、其余不受影响。不做点赞 / 评论 / 关注等社交后端。
+
 ## 0.3.1 — 2026-12-23
 
 - 搜索结果按相关性排序：多词 AND 子串匹配不变，段落按词频（饱和）× 词稀有度 × 篇幅归一打分，同分保持原序；替代原先按书/章节顺序返回。

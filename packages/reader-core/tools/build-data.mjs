@@ -12,7 +12,7 @@
 //   - 关联：<root>/links/*.jsonl（每行一条）或 *.json；
 //   - 产出清单中的 file/plainFile 是相对阅读器文档（reader/index.html）的 `../…` 路径，
 //     去掉开头 `../` 即内容目录内的相对路径（与 host-contract 的 toContentPath 一致）。
-import { readFile, writeFile, readdir, mkdir } from 'node:fs/promises'
+import { readFile, writeFile, readdir, mkdir, rm } from 'node:fs/promises'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { gzipSync } from 'node:zlib'
@@ -24,27 +24,77 @@ const SKIP_DIRS = new Set(['reader', 'node_modules', 'skills', '原文', 'data',
 
 function parseArgs(argv) {
   let root = ''
+  let notes = ''
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i]
     if (arg === '--root') root = argv[++i] || ''
     else if (arg.startsWith('--root=')) root = arg.slice('--root='.length)
+    else if (arg === '--notes') notes = argv[++i] || ''
+    else if (arg.startsWith('--notes=')) notes = arg.slice('--notes='.length)
     else if (arg === '--help' || arg === '-h') {
-      console.log('用法：node tools/build-data.mjs --root <内容目录>')
+      console.log('用法：node tools/build-data.mjs --root <内容目录> [--notes <books-notes 仓库目录>]')
+      console.log('  --notes 会把 <books-notes>/packs 的公共笔记清单与按书包写入 <内容目录>/data/public-notes/')
       process.exit(0)
     } else {
       throw new Error('未知参数：' + arg)
     }
   }
   if (!root) throw new Error('缺少 --root <内容目录>（例如 --root fixtures/hongloumeng-mini）')
-  return { root: path.resolve(process.cwd(), root) }
+  return { root: path.resolve(process.cwd(), root), notes: notes ? path.resolve(process.cwd(), notes) : '' }
 }
 
-const { root: ROOT } = parseArgs(process.argv.slice(2))
+const { root: ROOT, notes: NOTES } = parseArgs(process.argv.slice(2))
 const DATA_DIR = path.join(ROOT, 'data')
 const OUT = path.join(DATA_DIR, 'library.json')
 const REL_OUT = path.join(DATA_DIR, 'relations.json')
 const SEARCH_OUT = path.join(DATA_DIR, 'search-index.json')
 const LINKS_DIR = path.join(ROOT, 'links')
+const PUBLIC_NOTES_DIR = path.join(DATA_DIR, 'public-notes')
+
+function publicNotesFilesFromManifest(manifest) {
+  if (!manifest || typeof manifest !== 'object' || manifest.schemaVersion !== 1 ||
+      !manifest.books || typeof manifest.books !== 'object' || Array.isArray(manifest.books)) {
+    throw new Error('公共笔记清单格式不对：应含 schemaVersion: 1 与 books 对象')
+  }
+  const files = new Set()
+  for (const entry of Object.values(manifest.books)) {
+    if (!entry || typeof entry !== 'object') continue
+    for (const key of ['annotations', 'bookmarks', 'curatedAnnotations', 'curatedBookmarks']) {
+      const file = entry[key]
+      if (typeof file !== 'string' || !file) continue
+      if (file.includes('/') || file.includes('\\') || file === '.' || file === '..') {
+        throw new Error('公共笔记清单文件名非法：' + file)
+      }
+      files.add(file)
+    }
+  }
+  return [...files]
+}
+
+// 把 books-notes 构建好的 packs/（manifest + 按书包）复制进内容目录 data/public-notes/；
+// 阅读器按相对路径 ../data/public-notes/ 读取（随内容目录一起被白名单放行）。
+async function copyPublicNotes(notesDir) {
+  const packsDir = path.join(notesDir, 'packs')
+  const manifestText = await readFile(path.join(packsDir, 'manifest.json'), 'utf8')
+  let manifest
+  try { manifest = JSON.parse(manifestText) } catch (err) {
+    throw new Error('公共笔记清单不是合法 JSON：' + err.message)
+  }
+  const files = publicNotesFilesFromManifest(manifest)
+  const pending = []
+  for (const file of files) {
+    try {
+      pending.push([file, await readFile(path.join(packsDir, file))])
+    } catch {
+      throw new Error('公共笔记清单声明的文件缺失：' + file)
+    }
+  }
+  await rm(PUBLIC_NOTES_DIR, { recursive: true, force: true })
+  await mkdir(PUBLIC_NOTES_DIR, { recursive: true })
+  await writeFile(path.join(PUBLIC_NOTES_DIR, 'manifest.json'), manifestText, 'utf8')
+  for (const [file, data] of pending) await writeFile(path.join(PUBLIC_NOTES_DIR, file), data)
+  console.log('公共笔记: ' + Object.keys(manifest.books).length + ' 本书（data/public-notes，' + files.length + ' 个包文件）')
+}
 
 function posix(p) {
   return p.split(path.sep).join('/')
@@ -404,6 +454,7 @@ async function main() {
   }
   console.log('跨书关联: ' + relations.length + ' 条（全部校验通过）')
   console.log('搜索索引: ' + books.length + ' 本书（' + path.basename(SEARCH_OUT) + '）')
+  if (NOTES) await copyPublicNotes(NOTES)
   console.log('已写入 ' + posix(path.relative(process.cwd(), OUT)) + '、' + posix(path.relative(process.cwd(), REL_OUT)) + ' 与 ' + posix(path.relative(process.cwd(), SEARCH_OUT)))
 }
 

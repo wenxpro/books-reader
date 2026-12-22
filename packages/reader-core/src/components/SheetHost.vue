@@ -16,6 +16,7 @@ import AnnotationsSheet from './sheets/AnnotationsSheet.vue';
 import ColorNamesSheet from './sheets/ColorNamesSheet.vue';
 import SearchSheet from './sheets/SearchSheet.vue';
 import HighlightActionsSheet from './sheets/HighlightActionsSheet.vue';
+import PublicNoteSheet from './sheets/PublicNoteSheet.vue';
 import NoteSheet from './sheets/NoteSheet.vue';
 import BookmarksSheet from './sheets/BookmarksSheet.vue';
 import BackupSheet from './sheets/BackupSheet.vue';
@@ -29,6 +30,7 @@ const SHEET_CONFIG = {
   'color-names': { bp: 0.64 },
   search: { bp: 0.9 },
   'hl-actions': { bp: 0.64 },
+  'public-note': { bp: 0.7 },
   note: { bp: 0.74 },
   bookmarks: { bp: 0.74 },
   backup: { bp: 0.84 },
@@ -41,6 +43,7 @@ const sheetComponents = {
   'color-names': ColorNamesSheet,
   search: SearchSheet,
   'hl-actions': HighlightActionsSheet,
+  'public-note': PublicNoteSheet,
   note: NoteSheet,
   bookmarks: BookmarksSheet,
   backup: BackupSheet,

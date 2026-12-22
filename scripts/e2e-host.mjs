@@ -397,8 +397,25 @@ try {
   assert.ok(settings.settingsRows >= 5)
   ok('设置抽屉', `${settings.settingsRows} 行 · 主题行隐藏 · 音色 appearance=${settings.select.appearance} · sheet ${settings.sheetBg}`)
 
+  // 公共笔记（books-notes 夹具包）：设置里选「精选」-> 正文公共虚线层 -> 面板 -> 抄入我的笔记
+  await readerValue(`(d) => { const btn = d.querySelector('.sheet--settings [data-action="set-public-notes"][data-value="curated"]'); if (!btn) throw new Error('no public notes setting'); btn.click(); }`)
+  await waitReader('公共笔记设置生效', `(d) => JSON.parse(d.defaultView.localStorage.getItem('books-zh:reader:v1') || '{}').settings?.publicNotes === 'curated'`)
   await readerValue(`(d) => { const btn = d.querySelector('.sheet--settings .sheet-head [data-action="close-sheet"]'); if (btn) btn.click(); }`)
   await waitReader('设置抽屉关闭', `(d) => !d.querySelector('.sheet--settings') && !d.querySelector('ion-modal.show-modal')`)
+  await waitReader('卷首出现公共笔记虚线层', `(d) => { const m = d.querySelector('mark.public-hl'); return !!m && m.textContent === '字字看来皆是血' && m.getAttribute('data-by') === '夹具读者'; }`)
+  const pubMark = await readerValue(`(d) => { const m = d.querySelector('mark.public-hl'); return { color: m.getAttribute('data-color'), dashed: getComputedStyle(m).borderBottomStyle, bg: getComputedStyle(m).backgroundColor }; }`)
+  assert.equal(pubMark.dashed, 'dashed')
+  assert.equal(pubMark.bg, 'rgba(0, 0, 0, 0)')
+  await readerValue(`(d) => { d.querySelector('mark.public-hl').click(); }`)
+  await waitReader('公共笔记面板打开', `(d) => !!d.querySelector('.sheet--public-note') && d.querySelector('.pub-name')?.textContent === '夹具读者'`)
+  const pubSheet = await readerValue(`(d) => ({ quote: d.querySelector('.pub-quote')?.textContent || '', note: d.querySelector('.pub-note')?.textContent || '', copy: !!d.querySelector('.sheet--public-note [data-action="copy-public-annotation"]') })`)
+  assert.match(pubSheet.quote, /字字看来皆是血/)
+  assert.match(pubSheet.note, /开篇批语/)
+  assert.equal(pubSheet.copy, true)
+  await readerValue(`(d) => { d.querySelector('.sheet--public-note [data-action="copy-public-annotation"]').click(); }`)
+  await waitReader('公共笔记抄入我的笔记', `(d) => { const a = (JSON.parse(d.defaultView.localStorage.getItem('books-zh:reader:v1') || '{}').annotations || [])[0]; return !!a && a.note.endsWith('— 夹具读者（公共笔记）') && !!d.querySelector('mark.user-hl'); }`)
+  ok('公共笔记（嵌入宿主）', `虚线层 ${pubMark.color} · 面板署名 夹具读者 · 抄入保留出处行`)
+  await waitReader('公共笔记面板关闭', `(d) => !d.querySelector('.sheet--public-note')`)
 
   // ---------- 2c. 书页：隐藏 PWA 离线缓存与安装入口 ----------
   await readerValue(`(d, w) => { w.location.hash = '#/book/hongloumeng'; }`)

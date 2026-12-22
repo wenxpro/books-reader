@@ -293,6 +293,15 @@ test('提交的夹具模式：服务端只托管 reader-core 资源与白名单�
   assert.equal(searchIndex.books.length, 2)
   assert.ok(searchIndex.books.some((book) => book.id === 'hongloumeng'))
 
+  // 公共笔记包：清单与声明文件放行，未声明 404
+  const pubManifestRes = await resource(new Request('http://host/books-reader/data/public-notes/manifest.json'))
+  assert.equal(pubManifestRes.status, 200)
+  const pubManifest = await pubManifestRes.json()
+  assert.equal(pubManifest.books.hongloumeng.annotationsCount, 2)
+  assert.equal((await resource(new Request('http://host/books-reader/data/public-notes/hongloumeng.json.gz'))).status, 200)
+  assert.equal((await resource(new Request('http://host/books-reader/data/public-notes/hongloumeng.curated.json.gz'))).status, 200)
+  assert.equal((await resource(new Request('http://host/books-reader/data/public-notes/undeclared.json.gz'))).status, 404)
+
   // .gz 旁路与原 JSON 同源：解压后内容一致
   for (const gzUrl of [
     'http://host/books-reader/reader/data/relations.json.gz',

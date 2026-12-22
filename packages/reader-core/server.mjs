@@ -15,7 +15,8 @@ import { fileURLToPath } from 'node:url'
 
 import {
   CONTENT_MANIFEST_CANDIDATES, CONTENT_MANIFEST_URL, CONTENT_RELATIONS_URL, CONTENT_SEARCH_INDEX_URL,
-  buildContentAllowList, isSafeContentPath, relationsPathForManifest, searchIndexPathForManifest, validateLibrary,
+  buildContentAllowList, isSafeContentPath, relationsPathForManifest, searchIndexPathForManifest,
+  publicNotesDirForManifest, publicNotesAllowPaths, validateLibrary,
 } from '@wenxpro/books-reader-host-contract'
 
 const HERE = path.dirname(fileURLToPath(import.meta.url))
@@ -100,11 +101,27 @@ async function findManifest() {
   return null
 }
 
+async function publicNotesInfo(found) {
+  const dirRel = publicNotesDirForManifest(found.candidate)
+  if (!dirRel) return { sig: '', paths: [] }
+  const file = path.join(CONTENT, ...dirRel.split('/'), 'manifest.json')
+  let sig = ''
+  try {
+    const st = await stat(file)
+    sig = st.mtimeMs + ':' + st.size
+  } catch { /* 未收录公共笔记：只放行清单路径（访问仍是 404） */ }
+  if (!sig) return { sig: '', paths: publicNotesAllowPaths(null, found.candidate) }
+  let data = null
+  try { data = JSON.parse(await readFile(file, 'utf8')) } catch { /* 损坏清单不放大白名单 */ }
+  return { sig, paths: publicNotesAllowPaths(data, found.candidate) }
+}
+
 let state = null
 async function contentState() {
   const found = await findManifest()
   if (!found) throw new Error(`找不到内容清单（${CONTENT_MANIFEST_CANDIDATES.join(' 或 ')}）：${CONTENT}`)
-  if (state && state.file === found.file && state.mtimeMs === found.mtimeMs && state.size === found.size) return state
+  const notes = await publicNotesInfo(found)
+  if (state && state.file === found.file && state.mtimeMs === found.mtimeMs && state.size === found.size && state.publicNotesSig === notes.sig) return state
   const raw = await readFile(found.file, 'utf8')
   let manifest
   try { manifest = JSON.parse(raw) } catch (err) { throw new Error('内容清单不是合法 JSON：' + err.message) }
@@ -114,7 +131,8 @@ async function contentState() {
   state = {
     ...found,
     manifest,
-    allow: buildContentAllowList(manifest, found.candidate),
+    allow: buildContentAllowList(manifest, found.candidate, notes.paths),
+    publicNotesSig: notes.sig,
     relationsFile: relationsRel ? path.join(CONTENT, ...relationsRel.split('/')) : null,
     searchIndexFile: (() => {
       const rel = searchIndexPathForManifest(found.candidate)

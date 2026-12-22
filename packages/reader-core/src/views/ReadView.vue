@@ -120,6 +120,7 @@ import { setTextMode } from '../core/settings-actions.js';
 import { openSheet } from '../core/ui.js';
 import { openBookmarksSheet } from '../core/bookmarks.js';
 import { openHighlightActionsSheet } from '../core/annotations.js';
+import { openPublicNoteSheet } from '../core/public-notes.js';
 import { openRelationPopover } from '../core/relation-popover.js';
 import { isRead, TTS_RATES } from '../../lib/state.js';
 import { bookHash, shelfHash, readHash } from '../../lib/router.js';
@@ -193,6 +194,11 @@ function onBodyClick(e) {
   if (hl) {
     const id = hl.getAttribute('data-hl') || '';
     if (id) openHighlightActionsSheet(id);
+    return;
+  }
+  const pub = target.closest('mark.public-hl');
+  if (pub) {
+    openPublicNoteSheet(pub.getAttribute('data-pub') || '');
     return;
   }
   const rel = target.closest('mark.xref, [data-action="open-relations"]');

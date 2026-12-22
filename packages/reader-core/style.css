@@ -4504,3 +4504,179 @@ select:focus-visible {
     display: none;
   }
 }
+
+/* ---------- 公共笔记（books-notes）：正文虚线层、公共笔记面板、广场 ---------- */
+
+/* 公共层与「我的」实色高亮分层：只画虚线下划线，不占底色；署名角标只在末段以 ::after 显示（不进入选中文本） */
+mark.public-hl {
+  --hl-line: var(--hl-amber-line);
+  margin: 0 -1px;
+  padding: 0 2px;
+  background: transparent;
+  color: inherit;
+  border-bottom: 1.5px dashed var(--hl-line);
+  cursor: pointer;
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+}
+mark.public-hl[data-color="rose"] { --hl-line: var(--hl-rose-line); }
+mark.public-hl[data-color="sage"] { --hl-line: var(--hl-sage-line); }
+mark.public-hl[data-color="sky"] { --hl-line: var(--hl-sky-line); }
+mark.public-hl[data-color="lilac"] { --hl-line: var(--hl-lilac-line); }
+mark.public-hl:active { filter: brightness(.96); }
+mark.public-hl:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+mark.public-hl[data-by]::after {
+  content: attr(data-by);
+  display: inline-block;
+  margin-left: 3px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: var(--surface-2);
+  color: var(--ink-muted);
+  font-family: var(--font-ui);
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 1.55;
+  letter-spacing: .02em;
+  vertical-align: super;
+  white-space: nowrap;
+}
+
+.ann-tabs {
+  display: flex;
+  gap: 4px;
+  margin: 0 0 12px;
+  padding: 3px;
+  border-radius: 12px;
+  background: var(--surface-2);
+}
+.ann-tab {
+  flex: 1 1 0;
+  min-height: 34px;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--ink-soft);
+  font-family: var(--font-ui);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background .15s ease, color .15s ease;
+}
+.ann-tab.is-active {
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: inset 0 0 0 .5px var(--line);
+}
+
+.pub-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+.pub-toolbar .segmented { flex: 0 0 auto; }
+.pub-toolbar .setting-select { flex: 1 1 130px; min-width: 0; }
+.plaza-query {
+  flex: 1 1 160px;
+  min-width: 0;
+  min-height: 36px;
+  padding: 0 12px;
+  border-radius: 10px;
+  background: var(--surface-2);
+  color: var(--ink);
+  font-family: var(--font-ui);
+  font-size: 13px;
+  outline: none;
+}
+.plaza-query:focus-visible { box-shadow: 0 0 0 2px var(--accent); }
+.pub-bookmark-dot {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  margin-top: 1px;
+  border-radius: 5px;
+  background: var(--accent-soft, var(--surface-2));
+  color: var(--accent);
+  font-family: var(--font-ui);
+  font-size: 10px;
+  font-weight: 700;
+}
+.pub-item {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.pub-copy-btn {
+  align-self: flex-end;
+  min-height: 32px;
+  padding: 0 12px;
+  font-size: 12.5px;
+}
+.pub-note-empty { opacity: .7; }
+
+/* 公共笔记面板（点正文公共划线） */
+.pub-notes-list { gap: 12px; }
+.pub-note-card {
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: var(--surface);
+  box-shadow: inset 0 0 0 .5px var(--line);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.pub-note-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-family: var(--font-ui);
+  font-size: 12.5px;
+}
+.pub-note-head .ann-dot { margin-top: 0; }
+.pub-by { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
+.pub-name {
+  color: var(--ink);
+  font-weight: 600;
+  text-decoration: none;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+a.pub-name:hover { text-decoration: underline; }
+.pub-badge {
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--surface-2);
+  color: var(--ink-muted);
+  font-size: 10.5px;
+  font-weight: 600;
+}
+.pub-color-name { margin-left: auto; color: var(--ink-muted); font-size: 11.5px; }
+.pub-quote {
+  margin: 0;
+  padding: 2px 0 2px 10px;
+  border-left: 2px solid var(--line);
+  color: var(--ink-soft);
+  font-family: var(--font-reading);
+  font-size: 14px;
+  line-height: 1.7;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.pub-note {
+  margin: 0;
+  color: var(--ink);
+  font-family: var(--font-reading);
+  font-size: 15px;
+  line-height: 1.7;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.pub-note--empty, .pub-note--spoiler { color: var(--ink-muted); font-family: var(--font-ui); font-size: 12.5px; }
+.pub-actions { display: flex; justify-content: flex-end; gap: 8px; }
+.pub-actions .pub-copy-btn { align-self: auto; }
+.pub-reveal-btn { align-self: flex-start; }

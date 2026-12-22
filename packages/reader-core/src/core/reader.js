@@ -1,9 +1,10 @@
 // 阅读会话：章节加载、正文渲染（Vue 计算属性）、滚动位置 / 进度与页面生命周期的共享状态
-import { reactive, ref, computed, nextTick } from 'vue';
+import { reactive, ref, computed, nextTick, watch } from 'vue';
 import {
   app, persist, findBook, findEdition, bookUnit, chapterUrl, effectiveTextMode, getChapterRelations,
 } from './app-state.js';
 import { showToast } from './ui.js';
+import { publicChapterMarks, preparePublicNotesForBook } from './public-notes.js';
 import { parseChapterMarkdown } from '../../lib/markdown.js';
 import {
   getPosition, recordPosition, isRead, markRead, markUnread, listAnnotations,
@@ -63,6 +64,11 @@ export const chapterAnnotations = computed(function () {
     .filter(function (a) { return a.chapter === readState.n; });
 });
 
+export const chapterPublicAnnotations = computed(function () {
+  if (readState.status !== 'ready') return [];
+  return publicChapterMarks(readState.bookId, readState.editionId, readState.n);
+});
+
 export const chapterBodyHtml = computed(function () {
   if (readState.status !== 'ready') return '';
   return renderChapterBodyHtml(
@@ -70,8 +76,14 @@ export const chapterBodyHtml = computed(function () {
     readState.paragraphs || [],
     readState.plainParagraphs || null,
     readState.relEndpoints || [],
-    chapterAnnotations.value
+    chapterAnnotations.value,
+    chapterPublicAnnotations.value
   );
+});
+
+// 打开/关闭或切换公共笔记范围（关闭 / 仅精选 / 全部投稿）时按新范围准备当前书包
+watch(function () { return app.state.settings.publicNotes; }, function () {
+  if (readState.status === 'ready' && readState.bookId) preparePublicNotesForBook(readState.bookId);
 });
 
 export function readerUnit() {
@@ -161,6 +173,7 @@ export async function loadRead(route, resumeTts, nativeResume) {
   readState.plainParagraphs = plainParagraphs;
   readState.relEndpoints = relEndpoints;
   readState.status = 'ready';
+  preparePublicNotesForBook(book.id);
 
   const saved = getPosition(app.state, book.id, edition.id, chapter.n);
   reader.ctx = {
