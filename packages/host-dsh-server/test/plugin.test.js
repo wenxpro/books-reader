@@ -59,7 +59,7 @@ test('入口导出：name / inject / Config / apply，契约与版本信息', ()
   assert.deepEqual(inject, ['webServer', 'commands'])
   assert.equal(typeof apply, 'function')
   assert.equal(CONTRACT, 'books-reader-host/1')
-  assert.deepEqual(READER_CORE_INFO, { package: '@wenxpro/books-reader-core', version: '0.3.0', contract: CONTRACT })
+  assert.deepEqual(READER_CORE_INFO, { package: '@wenxpro/books-reader-core', version: '0.3.1', contract: CONTRACT })
   assert.ok(Config != null)
 })
 
