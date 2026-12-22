@@ -817,24 +817,6 @@ html[data-ios-theme] ion-modal.sheet-modal {
 html[data-ios-theme] ion-modal.sheet-modal .sheet-head {
   padding-top: 14px;
 }
-html[data-ios-theme] .sheet-backdrop {
-  background: rgba(0, 0, 0, .32);
-  -webkit-backdrop-filter: none;
-  backdrop-filter: none;
-}
-
-html[data-ios-theme] .sheet {
-  background: var(--ios-grouped-bg);
-  color: var(--ink);
-  box-shadow: var(--dsw-shadow-lv3);
-}
-
-html[data-ios-theme] .sheet-grab {
-  width: 36px;
-  height: 5px;
-  background: var(--ios-separator);
-}
-
 html[data-ios-theme] .sheet-head {
   position: relative;
   justify-content: center;

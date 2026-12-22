@@ -1,6 +1,6 @@
 # 阅读器演进记录：划线交互、页面栈与 Vue 3 + Ionic 迁移
 
-> 状态：设计记录（2026-12-19，2026-12-20 定稿划线交互，2026-12-22 视觉与颜色分类、页面栈、Vue 3 + Ionic 迁移）。§1 已实现为「原生选区 + 菜单划线 + 5 色纸感高亮」（`2026.12.22e`）；§4 页面栈已实现（`2026.12.22f`）；§2 / §3 已按 **Vite 8 + Vue 3.5 + Ionic Vue 9** 全量替换实现（`2026.12.22g`），原计划的 Vant 4 未引入。
+> 状态：设计记录（2026-12-19，2026-12-20 定稿划线交互，2026-12-22 视觉与颜色分类、页面栈、Vue 3 + Ionic 迁移、工程收尾）。§1 已实现为「原生选区 + 菜单划线 + 5 色纸感高亮」（`2026.12.22e`）；§4 页面栈已实现（`2026.12.22f`）；§2 / §3 已按 **Vite 8 + Vue 3.5 + Ionic Vue 9** 全量替换实现（`2026.12.22g`），原计划的 Vant 4 未引入。
 
 ## 1. 划线 / 笔记交互：原生选区 + 菜单划线（2026-12-20 定稿）
 
@@ -54,7 +54,7 @@
 ### 验证
 
 - 单测：`selection-bar.test.mjs`（划线允许模式、工具条状态、摘录截断、5 色色名 / 默认色、纸感高亮 / 纸页摘录 CSS 静态检查）、`selection-menu.test.mjs`（适配层、原生回调、色点工具条、换色面板、Swift 静态检查）、`state-markdown.test.mjs`（`color` 默认与白名单、换色、`groupId`、备份兼容）。
-- Playwright WebKit（`/tmp/test_redesign.py` 79 项 + `/tmp/test_annotations_list.py` 22 项 + `/tmp/test_names_global.py` 21 项）：Web 工具条（选中出现、5 色点直选、复制保留、写笔记沿用上次色、撤销、重复区间、操作面板写笔记 / 复制 / 删除 / 换色、跨段拆条与整组颜色、白话 / 正文外不显示、320 布局）；原生菜单模拟（选中不显示工具条、`__selectionMenuAction` 划线 / 写笔记、默认色与上次用色、选区收起后暂存命中、跨段、白话禁用动作、原生回退）；原生入口失败自动回退工具条。
+- Playwright WebKit（`e2e/test_redesign.py` 79 项 + `e2e/test_annotations_list.py` 22 项 + `e2e/test_names_global.py` 21 项）：Web 工具条（选中出现、5 色点直选、复制保留、写笔记沿用上次色、撤销、重复区间、操作面板写笔记 / 复制 / 删除 / 换色、跨段拆条与整组颜色、白话 / 正文外不显示、320 布局）；原生菜单模拟（选中不显示工具条、`__selectionMenuAction` 划线 / 写笔记、默认色与上次用色、选区收起后暂存命中、跨段、白话禁用动作、原生回退）；原生入口失败自动回退工具条。
 - 真机：iPad 安装启动、`SelectionMenu status` 日志与手动长按菜单（系统菜单同时出现 划线 / 写笔记 / 拷贝 / 查询 等）确认记录见工作区 `.notes/ios-device/README.md`；用户确认「这样蛮好」。
 - 视觉回归（`2026.12.22e`）：Playwright WebKit 74 项通过；截图核对 iPad 纸感高亮、纸页摘录操作面板（5 色点）、编辑笔记面板与 390 / 320 宽色点工具条。
 
@@ -88,7 +88,7 @@
   - `src/components/`：`SheetHost.vue`（单例 `IonModal` 承载 9 个面板，按面板配置 breakpoints/initialBreakpoint，`keepContentsMounted` + `handle` + `backdropDismiss`，固定定位并用 `--keyboard-inset` 避让软键盘）、`SheetShell.vue`、`sheets/{Toc,Settings,Annotations,ColorNames,Search,HighlightActions,Note,Bookmarks,Backup}Sheet.vue`、`SelectionBar.vue`、`RelationPopover.vue`、`ToastHost.vue`、`AppIcon.vue`、`BookCard.vue`、`ContinueCard.vue`、`TocGroups.vue`；
   - `src/core/`：`app-state.js`（响应式应用状态 / 设置 / 关联索引）、`reader.js`（章节加载、正文 computed、滚动锚点与已读进度）、`annotations.js`（划线 / 整组 / 笔记面板 / 撤销恢复）、`selection.js`（系统选区映射、原生菜单回调、底部工具条状态）、`tts.js`（Web Speech / 原生 TTS / 朗读条状态）、`navigation.js`（路由 + 页面栈）、`ui.js`（Toast + sheet 状态）、`highlight-colors.js`、`settings-actions.js`、`bookmarks.js`、`backup.js`、`cache.js`、`search.js`、`relation-popover.js`、`global-events.js`、`boot.js`。
 - **Ionic 使用范围**：`ion-app`；全部 9 个底部面板用 `IonModal`（sheet 模式：拖拽手柄、下滑关闭、遮罩、焦点管理、安全区；面板默认高度：设置 / 搜索 0.9、目录 / 笔记与划线 0.86、备份 0.84、笔记 / 书签 0.74、分类名称 / 划线操作 0.64；打开状态下切到另一面板时沿用当前已展示高度，避免底部留白）；搜索面板使用 `IonSearchbar`（`show-cancel-button="never"`、隐藏 WebKit 原生搜索清除按钮，打开时聚焦）；笔记面板使用 `IonTextarea`。其余按钮、纸感高亮、5 色点、纸页摘录、关联气泡、可点 Toast 保留现有 DOM/CSS 类与交互。
-- **样式策略**：`style.css`（基础布局 + DSH 外观）与 `theme-ios.css`（iOS 主题）继续作为全局样式静态加载；Ionic 核心样式单独输出为 `vendor/ionic.css`；只在 `style.css` / `theme-ios.css` 增补 `ion-modal.sheet-modal` 的尺寸、固定定位、`--sheet-bp` 高度与 `ion-searchbar` / `ion-textarea` 适配规则（选择器提高特异性以覆盖旧 `.sheet` 绝对定位规则）；`host/dsh-base.css` 仅追加 `html[data-dsh-embed]` 限定的 IonModal 变量覆盖。Ionic modal 的 `--border-radius` 必须写单值（如 `22px`，不要写四值简写 `22px 22px 0 0`）：Ionic 的 sheet 圆角通过 `border-start-start-radius: var(--border-radius)` 单角逻辑属性应用，四值在 Chromium 中会被当作非法值丢弃导致顶部直角；单值由 Ionic 自动只圆上方两角。
+- **样式策略**：`style.css`（基础布局 + DSH 外观）与 `theme-ios.css`（iOS 主题）继续作为全局样式静态加载；Ionic 核心样式单独输出为 `vendor/ionic.css`；只在 `style.css` / `theme-ios.css` 增补 `ion-modal.sheet-modal` 的尺寸、固定定位、`--sheet-bp` 高度与 `ion-searchbar` / `ion-textarea` 适配规则（以 `ion-modal.sheet-modal` 限定面板内布局；旧 `.sheet` 外壳规则已在 §6 清理）；`host/dsh-base.css` 仅追加 `html[data-dsh-embed]` 限定的 IonModal 变量覆盖。Ionic modal 的 `--border-radius` 必须写单值（如 `22px`，不要写四值简写 `22px 22px 0 0`）：Ionic 的 sheet 圆角通过 `border-start-start-radius: var(--border-radius)` 单角逻辑属性应用，四值在 Chromium 中会被当作非法值丢弃导致顶部直角；单值由 Ionic 自动只圆上方两角。
 - **迁移中做的小修正**：窄屏（≤430px）隐藏书架顶栏「随身书房」副标题并给 `.shelf-head.shell` 加左右安全内边距，消除 390 宽横向溢出；正文仍走文档流滚动（未放进 `ion-content`），选区偏移 / 高亮 / TTS 滚动 / `viewAnchor` 逻辑保持原实现。
 - **保留的原生 / 命令式部分**：正文选区与高亮片段渲染（`v-html` + `lib/chapter-render.js` 纯函数）、关联气泡精确贴靠与滑动、可点 Toast 撤销、底部选区工具条手势宽限期、TTS 当前段高亮与滚动跟随、本地存储与备份合并逻辑（`lib/state.js` 不变）。
 - **验证**：见下方「当前状态与下一步」与工作区 `.notes/ios-device/README.md` 的 `2026.12.22g` 记录。
@@ -114,15 +114,23 @@
 ### 验证
 
 - 单测 `content.test.mjs`：`parentHashForRoute`（read→book→shelf→null）与 `routeLinkMode`（同层 replace / 父级 up / 下钻 push / notfound replace）。
-- Playwright WebKit `/tmp/test_page_stack.py` 28 项通过：书架 → 书页 → 正文 → 点「下一回」后系统返回直接回书页、再返回回书架、书架再返回不回文章；正文「返回目录」/ 书页「返回书架」按钮；书架继续阅读直达正文 / 深链进入时返回目录替换为书页再返回书架；切换版本 / 目录跳章 / 键盘翻章同层替换；正文内笔记列表跳段后系统返回回书页。
+- Playwright WebKit `e2e/test_page_stack.py` 28 项通过：书架 → 书页 → 正文 → 点「下一回」后系统返回直接回书页、再返回回书架、书架再返回不回文章；正文「返回目录」/ 书页「返回书架」按钮；书架继续阅读直达正文 / 深链进入时返回目录替换为书页再返回书架；切换版本 / 目录跳章 / 键盘翻章同层替换；正文内笔记列表跳段后系统返回回书页。
 - 回归：划线相关 Playwright 79 + 22 + 21 项与 `precommit.sh` 全部通过；已构建、安装并启动到 iPad（`2026.12.22f`）。
 
 ## 5. 当前状态与下一步
 
-- 已完成：划线交互（§1，`2026.12.22e`）、页面栈（§4，`2026.12.22f`）、Vite + Vue 3 + Ionic Vue 9 全量迁移（§2 / §3，`2026.12.22g`，未引入 Vant 4）。
+- 已完成：划线交互（§1，`2026.12.22e`）、页面栈（§4，`2026.12.22f`）、Vite + Vue 3 + Ionic Vue 9 全量迁移（§2 / §3，`2026.12.22g`，未引入 Vant 4）、工程收尾（§6）。
 - 测试基线：
   - 单测 `node --test packages/reader-core/test/*.test.mjs`：72 项通过（含新增 `chapter-render.test.mjs` 4 项；未设置 `BOOKS_DIR` 时完整书稿测试跳过）；
   - `sh scripts/precommit.sh`（构建 + sync-core + 四包契约/服务端/客户端/烟测 + 产物一致）通过；
-  - Playwright WebKit 回归：原有 79 + 22 + 21 项与页面栈 28 项（适配 IonModal 选择器与动画等待）通过；新增 `/tmp/test_ionic_extra.py` 52 项（设置页 / 书签 / 键盘翻章 / 书页版本与目录 / 缓存按钮 / 搜索 / 关联气泡 / 备份 v1+v2 / 390 移动端布局）通过；`/tmp/test_tts_fake.py` 10 项（假 SpeechSynthesis：朗读条、语速菜单、暂停继续、上下段、停止、读完自动连播下一章并续播）通过；原生 TTS 与多关联气泡用桩验证通过。
-  - 真机：`2026.12.22g` 已构建、安装并启动到 iPad（见 `.notes/ios-device/README.md`）。
-- 后续可选：把 Playwright 回归脚本收进仓库（`e2e/`）并接入可选的本地/CI 步骤；如需压缩首屏体积，可评估按需注册 Ionic 组件替代 `@ionic/vue` 全量入口；原生 App 上人工核对 IonModal 下滑关闭、键盘避让与长按系统选区菜单。
+  - Playwright WebKit 回归已收录到 `e2e/`，`npm run e2e` 7 个脚本 225 项全部通过（明细见 §6）；
+  - 真机：`2026.12.22g` 已构建、安装并启动到 iPad（见 `.notes/ios-device/README.md`）；真机手势、软键盘与长按系统选区菜单仍需按 `docs/manual-regression.md` 人工勾选；真实 DSH Desktop 的 `npm run e2e:host` 待有环境时运行。
+- 后续可选：Ionic 按需引入 PoC（绕开 `@ionic/vue` 全量入口，目标显著降低 `app.js` 体积并跑全量 e2e）；可访问性与交互润色。
+
+## 6. 工程收尾：e2e 入仓、旧样式清理与构建警告（2026-12-22）
+
+- **e2e 入仓**：`e2e/` 收录 7 个 Playwright WebKit 脚本与 `run.py` / `run.sh`；`npm run e2e` 自动选空闲端口启动 `server.mjs`，`--content` / `BOOKS_DIR` 指定完整内容目录，`PYTHON` 指定带 Playwright 的解释器；也可用 `READER_E2E_BASE` 直接对已有预览运行单个脚本。断言计数 79 + 22 + 21 + 28 + 52 + 10 + 13 = 225（`test_ionic_extra.py` 在单关联数据下跳过 R4/R5/R6，多关联气泡专项在 `test_native_relation.py`）。用例只读写本地预览与 localStorage，不访问外网、不含敏感数据。
+- **手动回归清单**：新增 `docs/manual-regression.md`，列出 DSH Desktop 嵌入与 iPad / iPhone 真机核对项（面板圆角 / 手势、软键盘避让、原生选区菜单、原生 TTS、离线缓存、系统返回）；结果记录在工作区 `.notes/ios-device/README.md`。
+- **旧样式与代码清理**：删除 `style.css` / `theme-ios.css` / `host/dsh-base.css` 中旧 `.sheet-root` / `.sheet-backdrop` / `.sheet-grab` 及已被 `ion-modal.sheet-modal` 覆盖的旧 `.sheet` 绝对定位 / 宽屏居中规则，保留仍生效的面板内容排版与 `.sheet--*` 修饰类；打印隐藏规则改指向 `ion-modal.sheet-modal`；移除 `reader.js` 重复的 `scrollAnchor()` 调用与四处未使用导入（`annotations.js`、`navigation.js`、`reader.js`、`BookView.vue`）。清理前后对设置面板在 paper / night × 1180 / 390 的 computed style 对比零差异。
+- **构建警告**：`vite.config.js` 先输出到 `.vite-out/`（已忽略），再在 `closeBundle` 把 `app.js` 与 `vendor/ionic.css` 拷贝到固定位置并清理临时目录（watch 模式保留）；`inlineDynamicImports` 改为 `codeSplitting: false`。构建无警告，两次构建哈希一致，产物仍为 `app.js`（约 1.31 MB / gzip 约 295 KB）与 `vendor/ionic.css`（约 11 KB）。
+- **Service Worker 预缓存清单保持不变**：`content.test.mjs` 与 `theme-host.test.mjs` 明确要求全部 `lib/*` 与 host 文件在列，`host-dsh-server` 也直接托管 `lib/host-bridge.js`，因此不删减 `SHELL_URLS`。

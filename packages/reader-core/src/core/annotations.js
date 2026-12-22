@@ -4,7 +4,7 @@ import { app, persist, findBook, findEdition, bookUnit } from './app-state.js';
 import { showToast, sheet, openSheet, closeSheet } from './ui.js';
 import { reader, scrollAnchor, afterChapterBodyChange } from './reader.js';
 import {
-  lastHighlightColor, rememberHighlightColor, highlightColorNames,
+  lastHighlightColor, rememberHighlightColor,
 } from './highlight-colors.js';
 import {
   listAnnotations, findAnnotation, addAnnotation, setAnnotationNote, setAnnotationColor,

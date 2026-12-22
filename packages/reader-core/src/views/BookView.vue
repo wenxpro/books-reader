@@ -65,7 +65,7 @@ import { computed } from 'vue';
 import { app, findBook, findEdition, lastEditionForBook, continueTarget, bookUnit } from '../core/app-state.js';
 import { route } from '../core/navigation.js';
 import { cacheStates, cacheBookEdition } from '../core/cache.js';
-import { getProgress, readCount, getLastLocation, progressKey } from '../../lib/state.js';
+import { readCount, getLastLocation, progressKey } from '../../lib/state.js';
 import { shelfHash, bookHash, readHash } from '../../lib/router.js';
 import { BOOK_TYPE_LABELS } from '../core/config.js';
 import AppIcon from '../components/AppIcon.vue';

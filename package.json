@@ -24,6 +24,7 @@
     "mobile:web": "node apps/mobile/scripts/build-web.mjs --content fixtures/hongloumeng-mini",
     "test": "sh scripts/precommit.sh",
     "e2e:host": "node scripts/e2e-host.mjs",
+    "e2e": "sh e2e/run.sh",
     "build:reader": "npm run build -w @wenxpro/books-reader-core",
     "dev:reader": "npm run build -w @wenxpro/books-reader-core -- --watch"
   }

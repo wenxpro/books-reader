@@ -20,7 +20,7 @@ server.mjs               本地预览 / 局域网静态服务（--content <内�
 tools/build-data.mjs     从内容目录生成 data/library.json、data/relations.json 与 data/search-index.json
 test/                    路由/状态/Markdown/TTS/主题宿主/协议/夹具测试 + content.test.mjs（设置 BOOKS_DIR 时跑完整书稿校验）
 vendor/capacitor.js      原生 App 桥接（Capacitor）
-vite.config.js           Vite 构建配置（入口 src/main.js → app.js + vendor/ionic.css）
+vite.config.js           Vite 构建配置（入口 src/main.js → 先输出 .vite-out/，再拷回固定文件名 app.js + vendor/ionic.css）
 ```
 
 ## 独立 / PWA / 原生 App 用法
@@ -81,4 +81,4 @@ node --test test/*.test.mjs
 BOOKS_DIR=<内容目录> node --test test/content.test.mjs
 ```
 
-测试覆盖路由、状态、Markdown、TTS、划线模式状态与样式契约、主题/宿主资源契约、host-bridge 协议、`fixtures/hongloumeng-mini` 示例内容夹具，以及设置 `BOOKS_DIR` 时的完整内容一致性（清单、书稿 H1/段落、白话逐段对应、关联锚点、PWA/Service Worker 预缓存）。
+测试覆盖路由、状态、Markdown、TTS、划线模式状态与样式契约、主题/宿主资源契约、host-bridge 协议、`fixtures/hongloumeng-mini` 示例内容夹具，以及设置 `BOOKS_DIR` 时的完整内容一致性（清单、书稿 H1/段落、白话逐段对应、关联锚点、PWA/Service Worker 预缓存）。浏览器端到端回归在仓库根 `e2e/`（`npm run e2e`，需完整内容目录）。

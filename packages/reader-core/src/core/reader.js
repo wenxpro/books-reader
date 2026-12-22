@@ -6,7 +6,7 @@ import {
 import { showToast } from './ui.js';
 import { parseChapterMarkdown } from '../../lib/markdown.js';
 import {
-  getPosition, recordPosition, isRead, markRead, markUnread, listAnnotations, TEXT_MODES,
+  getPosition, recordPosition, isRead, markRead, markUnread, listAnnotations,
 } from '../../lib/state.js';
 import { chapterBodyHtml as renderChapterBodyHtml } from '../../lib/chapter-render.js';
 
@@ -201,8 +201,6 @@ export async function loadRead(route, resumeTts, nativeResume) {
       window.scrollTo(0, Math.round(Math.min(1, saved) * Math.max(0, max)));
     }
     updateProgressBar();
-    viewAnchor.p = scrollAnchor().p;
-    viewAnchor.fraction = scrollAnchor().fraction;
     const anchorNow = scrollAnchor();
     viewAnchor.p = anchorNow.p;
     viewAnchor.fraction = anchorNow.fraction;

@@ -10,7 +10,7 @@
 // 每条被 App 创建的历史记录带 history.state.bz = { hash, depth, prev, parent }。
 import { ref } from 'vue';
 import { parseRoute, shelfHash, bookHash, parentHashForRoute, routeLinkMode } from '../../lib/router.js';
-import { app, findBook, findEdition, lastEditionForBook } from './app-state.js';
+import { findBook, findEdition, lastEditionForBook } from './app-state.js';
 import { reader, loadRead, invalidateRead, flushReader } from './reader.js';
 import { tts, consumePendingTts, resetTtsView, setRateMenu, setTtsReplaceRoute } from './tts.js';
 import { sheet, closeSheet } from './ui.js';

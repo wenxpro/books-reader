@@ -2176,15 +2176,6 @@ html body ion-modal.sheet-modal .sheet-body {
   .hero {
     padding-top: 46px;
   }
-  .sheet {
-    left: 50%;
-    right: auto;
-    width: 600px;
-    transform: translate(-50%, 16px);
-  }
-  .sheet-root.is-open .sheet {
-    transform: translate(-50%, 0);
-  }
 }
 
 /* 平板横屏 / 桌面：正文栏加宽，减少横向浪费；页头收紧，一屏能多读几行；书页目录分两栏 */
@@ -2260,7 +2251,7 @@ html body ion-modal.sheet-modal .sheet-body {
   .mode-empty,
   .read-progress,
   .toast,
-  .sheet-root,
+  ion-modal.sheet-modal,
   .skip-link {
     display: none !important;
   }
@@ -3366,24 +3357,8 @@ html[data-theme] .tts-rate-opt[aria-checked="true"] {
 }
 
 /* ======================================================================
- * 抽屉：目录 / 设置（宽屏改为居中对话框）
+ * 抽屉：目录 / 设置（外壳由 IonModal 承载，这里只保留内容排版）
  * ====================================================================== */
-
-html[data-theme] .sheet-backdrop {
-  background: var(--dsw-alias-bg-mask-1, rgba(0, 0, 0, .24));
-  -webkit-backdrop-filter: blur(2px);
-  backdrop-filter: blur(2px);
-}
-
-html[data-theme] .sheet {
-  background: var(--dsw-alias-bg-layer-2);
-  color: var(--ink);
-  box-shadow: var(--dsw-shadow-lv3);
-}
-
-html[data-theme] .sheet-grab {
-  background: var(--line-strong);
-}
 
 html[data-theme] .sheet-head h2 {
   font-size: 16px;
@@ -3400,30 +3375,6 @@ html[data-theme] .sheet-body {
 }
 
 @media (min-width: 720px) {
-  html[data-theme] .sheet {
-    top: 50%;
-    bottom: auto;
-    width: min(560px, calc(100vw - 48px));
-    max-height: min(76vh, 680px, calc(100% - 32px));
-    padding-bottom: 0;
-    border: 1px solid var(--line);
-    border-radius: var(--dsw-radius-panel);
-    overflow: hidden;
-    transform: translate(-50%, calc(-50% + 10px)) scale(.985);
-  }
-
-  html[data-theme] .sheet--toc {
-    width: min(680px, calc(100vw - 48px));
-  }
-
-  html[data-theme] .sheet-root.is-open .sheet {
-    transform: translate(-50%, -50%) scale(1);
-  }
-
-  html[data-theme] .sheet-grab {
-    display: none;
-  }
-
   html[data-theme] .sheet-head {
     padding: 16px 14px 2px 20px;
   }
@@ -4432,13 +4383,6 @@ html[data-ios-theme] .note-delete-btn {
   justify-content: center;
 }
 
-html[data-ios-theme] .sheet--search,
-html[data-ios-theme] .sheet--annotations,
-html[data-ios-theme] .sheet--color-names,
-html[data-ios-theme] .sheet--hl-actions,
-html[data-ios-theme] .sheet--note {
-  background: var(--ios-grouped-bg);
-}
 html[data-ios-theme] .color-name-row {
   background: var(--ios-card-bg);
   box-shadow: none;

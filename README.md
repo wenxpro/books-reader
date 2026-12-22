@@ -31,7 +31,9 @@ books-reader/
 │   ├── content-authoring.md          内容目录与书稿格式规范（book.json / 章节 / 白话 / links / search-index / 笔记备份）
 │   ├── host-contract.md              契约、路由/白名单、状态 API、嵌入协议
 │   ├── host-seams.md                 DSH 宿主接缝登记（0.1.x 实测记录 + 0.2.0 说明）
-│   └── reader-next.md                演进记录（划线交互、页面栈、Vite + Vue 3 + Ionic 迁移）
+│   ├── reader-next.md                演进记录（划线交互、页面栈、Vite + Vue 3 + Ionic 迁移）
+│   └── manual-regression.md          手动回归清单（DSH 嵌入、iPad / iPhone 真机）
+├── e2e/                              Playwright WebKit 端到端回归（npm run e2e，需完整内容目录）
 ├── scripts/                          sync-core、validate、precommit、smoke、e2e-host、release 校验
 └── .github/workflows/{verify,release}.yml
 ```
@@ -126,9 +128,21 @@ sh scripts/precommit.sh          # 加 --clean 强制重装依赖
 2. `host-contract` 测试（6 项）；
 3. `reader-core` 测试（路由、状态、Markdown、章节渲染、TTS、主题宿主、host-bridge、夹具、移动端构建脚本、本地预览服务共 72 项；设置 `BOOKS_DIR` 时额外运行完整书稿一致性测试）；
 4. `host-dsh-server` 测试（14 项）；
-5. `host-dsh-client` 测试（17 项）；
+5. `host-dsh-client` 测试（19 项）；
 6. `scripts/smoke-clean-install.mjs`（`npm pack` 服务端 + 客户端 → 解包运行，校验内置 reader-core/契约、白名单、ETag 304、命令）；
 7. 再次 `sync-core --check`。
+
+### 端到端回归（Playwright WebKit，可选）
+
+浏览器端回归脚本收录在 `e2e/`，覆盖选区工具条与 5 色划线、笔记与划线列表、全局列表与分类命名、页面栈与系统返回、设置 / 书签 / 搜索 / 备份 / 390 移动布局、假 SpeechSynthesis 与原生 TTS 桩、多关联气泡，共 7 个脚本 225 项断言。需要完整内容目录（至少含红楼梦、金瓶梅、变形记及导读、君主论）：
+
+```sh
+npm run e2e                                  # 默认取同级 ../books-zh，或设置 BOOKS_DIR
+PYTHON=/path/to/python3 npm run e2e          # 默认 python3 未装 playwright 时指定解释器
+npm run e2e -- --only test_page_stack.py     # 单个脚本
+```
+
+前置与参数见 [`e2e/README.md`](e2e/README.md)。这些用例不访问外网，也不进入 `precommit.sh` / CI（依赖 Python Playwright 与完整书库）。
 
 ## 移动端 App（`apps/mobile`）
 
@@ -178,6 +192,8 @@ node scripts/e2e-host.mjs
 ```
 
 脚本验证主题桥/样式顺序、2 本书书架、卷首正文与 2 处跨书关联、解读气泡、导读节选、设置抽屉、PWA 隐藏、宿主 Light/Dark 切换与 `books-reader-host/1` postMessage 刷新，并在结束时恢复宿主主题与阅读器状态。
+
+没有 Desktop DSH 环境时，可在有环境的机器上按 [`docs/manual-regression.md`](docs/manual-regression.md) 手动核对嵌入场景；iPad / iPhone 真机的弹层手势、软键盘避让、长按选区菜单与原生朗读也在同一份清单中。
 
 ## 发布
 

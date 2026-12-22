@@ -968,24 +968,8 @@ html[data-dsh-embed] .tts-rate-opt[aria-checked="true"] {
 }
 
 /* ======================================================================
- * 抽屉：目录 / 设置（宽屏改为居中对话框）
+ * 抽屉：目录 / 设置（外壳由 IonModal 承载，这里只保留内容排版）
  * ====================================================================== */
-
-html[data-dsh-embed] .sheet-backdrop {
-  background: var(--dsw-alias-bg-mask-1, rgba(0, 0, 0, .24));
-  -webkit-backdrop-filter: blur(2px);
-  backdrop-filter: blur(2px);
-}
-
-html[data-dsh-embed] .sheet {
-  background: var(--dsw-alias-bg-layer-2);
-  color: var(--ink);
-  box-shadow: var(--dsw-shadow-lv3);
-}
-
-html[data-dsh-embed] .sheet-grab {
-  background: var(--line-strong);
-}
 
 html[data-dsh-embed] .sheet-head h2 {
   font-size: 16px;
@@ -1002,30 +986,6 @@ html[data-dsh-embed] .sheet-body {
 }
 
 @media (min-width: 720px) {
-  html[data-dsh-embed] .sheet {
-    top: 50%;
-    bottom: auto;
-    width: min(560px, calc(100vw - 48px));
-    max-height: min(76vh, 680px);
-    padding-bottom: 0;
-    border: 1px solid var(--line);
-    border-radius: var(--dsw-radius-panel);
-    overflow: hidden;
-    transform: translate(-50%, calc(-50% + 10px)) scale(.985);
-  }
-
-  html[data-dsh-embed] .sheet--toc {
-    width: min(680px, calc(100vw - 48px));
-  }
-
-  html[data-dsh-embed] .sheet-root.is-open .sheet {
-    transform: translate(-50%, -50%) scale(1);
-  }
-
-  html[data-dsh-embed] .sheet-grab {
-    display: none;
-  }
-
   html[data-dsh-embed] .sheet-head {
     padding: 16px 14px 2px 20px;
   }
