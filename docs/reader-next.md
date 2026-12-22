@@ -1,6 +1,6 @@
 # 阅读器演进记录：划线交互、页面栈与 Vue 3 + Ionic 迁移
 
-> 状态：设计记录（2026-12-19，2026-12-20 定稿划线交互，2026-12-22 视觉与颜色分类、页面栈、Vue 3 + Ionic 迁移、工程收尾）。§1 已实现为「原生选区 + 菜单划线 + 5 色纸感高亮」（`2026.12.22e`）；§4 页面栈已实现（`2026.12.22f`）；§2 / §3 已按 **Vite 8 + Vue 3.5 + Ionic Vue 9** 全量替换实现（`2026.12.22g`），原计划的 Vant 4 未引入。
+> 状态：设计记录（2026-12-19，2026-12-20 定稿划线交互，2026-12-22 视觉与颜色分类、页面栈、Vue 3 + Ionic 迁移、工程收尾、Ionic 按需瘦身）。§1 已实现为「原生选区 + 菜单划线 + 5 色纸感高亮」（`2026.12.22e`）；§4 页面栈已实现（`2026.12.22f`）；§2 / §3 已按 **Vite 8 + Vue 3.5 + Ionic 9** 全量替换实现（`2026.12.22g`），原计划的 Vant 4 未引入；迁移时用 `@ionic/vue` 全量入口，§7 已改为 `@ionic/core` 组件按需注册。
 
 ## 1. 划线 / 笔记交互：原生选区 + 菜单划线（2026-12-20 定稿）
 
@@ -58,13 +58,13 @@
 - 真机：iPad 安装启动、`SelectionMenu status` 日志与手动长按菜单（系统菜单同时出现 划线 / 写笔记 / 拷贝 / 查询 等）确认记录见工作区 `.notes/ios-device/README.md`；用户确认「这样蛮好」。
 - 视觉回归（`2026.12.22e`）：Playwright WebKit 74 项通过；截图核对 iPad 纸感高亮、纸页摘录操作面板（5 色点）、编辑笔记面板与 390 / 320 宽色点工具条。
 
-## 2. Vite 构建（已实现：Vite 8 + Vue 3 + Ionic Vue 9，`2026.12.22g`）
+## 2. Vite 构建（已实现：Vite 8 + Vue 3 + Ionic 9，`2026.12.22g`；按需瘦身后体积见 §7）
 
 ### 结论
 
 - `packages/reader-core` 已迁移为 Vite 8 应用：入口 `src/main.js`，源码在 `src/`（`App.vue`、`views/`、`components/`、`components/sheets/`、`core/`、`lib/icons.js`），纯逻辑保留在 `lib/`（新增 `lib/chapter-render.js`）。
 - 构建输出保持**固定文件名**，不产生带哈希的动态 chunk：
-  - `app.js`（单文件 ESM，内联 Vue 3 + Ionic Vue + 业务代码，约 1.31 MB / gzip 约 295 KB）；
+  - `app.js`（单文件 ESM，内联 Vue 3 + Ionic 组件 + 业务代码；刚迁移时为约 1.31 MB / gzip 约 295 KB，§7 按需注册后约 396 KB / gzip 约 118 KB）；
   - `vendor/ionic.css`（`@ionic/core/css/core.css` 等核心样式，约 11 KB / gzip 约 2.5 KB）；
   - `index.html`、`style.css`、`theme-ios.css`、`host/*`、`vendor/capacitor.js` 保持静态原文件不变。
 - 构建命令：`npm run build:reader`（等价于 `npm run build -w @wenxpro/books-reader-core`）；根 `package.json` 同时提供 `dev:reader`（Vite watch）。
@@ -79,15 +79,16 @@
 - 内容仍来自外置目录；`build-data` 产物与仓库解耦；`sw.js` Service Worker 预缓存清单新增 `./vendor/ionic.css`、`./lib/chapter-render.js` 并同步版本号；PWA manifest、图标、`vendor/capacitor.js` 不变。
 - 原生 App 构建零改动：仍由 `scripts/build-web.mjs` 复制 reader-core 运行时（含构建好的 `app.js` 与 `vendor/ionic.css`）到 `apps/mobile/www`；iOS `SelectionMenuPlugin.swift`、Android `MainActivity` 键盘 inset 桥、原生 TTS 插件均不变。
 
-## 3. 样式与组件方案（已实现：Vue 3 + Ionic Vue 9，未引入 Vant 4）
+## 3. 样式与组件方案（已实现：Vue 3 + Ionic 9，未引入 Vant 4；当前按需注册方式见 §7）
 
-- **最终选型**：Vite 8 + Vue 3.5 + `@ionic/vue` 9.1.1（`IonicVue` 插件、`mode: 'ios'`）+ 现有 CSS 设计令牌。原计划的 Vant 4 未引入：Ionic 已覆盖底部弹层、搜索框、输入框等移动端控件，继续使用现有自绘样式比整套换成 Vant 视觉更少改动；`vue-router` 与 `ionicons` 仅作为 `@ionic/vue` 的依赖存在，路由仍使用自定义 hash 路由 + 页面栈（未使用 Ionic Router）。
+- **最终选型**：Vite 8 + Vue 3.5 + Ionic 9（迁移时用 `@ionic/vue` 9.1.1 的 `IonicVue` 插件、`mode: 'ios'`；§7 改为直接依赖 `@ionic/core` 9.1.1 并只注册实际使用的三个组件）+ 现有 CSS 设计令牌。原计划的 Vant 4 未引入：Ionic 已覆盖底部弹层、搜索框、输入框等移动端控件，继续使用现有自绘样式比整套换成 Vant 视觉更少改动；路由仍使用自定义 hash 路由 + 页面栈（未使用 Ionic Router），`vue-router` 直接依赖已移除。
 - **架构**：
   - `src/App.vue`：`<ion-app>` 根 + 启动/错误态 + 视图切换 + 全局覆盖层；
   - `src/views/`：`ShelfView.vue`、`BookView.vue`、`ReadView.vue`、`NotFoundView.vue`；
   - `src/components/`：`SheetHost.vue`（单例 `IonModal` 承载 9 个面板，按面板配置 breakpoints/initialBreakpoint，`keepContentsMounted` + `handle` + `backdropDismiss`，固定定位并用 `--keyboard-inset` 避让软键盘）、`SheetShell.vue`、`sheets/{Toc,Settings,Annotations,ColorNames,Search,HighlightActions,Note,Bookmarks,Backup}Sheet.vue`、`SelectionBar.vue`、`RelationPopover.vue`、`ToastHost.vue`、`AppIcon.vue`、`BookCard.vue`、`ContinueCard.vue`、`TocGroups.vue`；
+  - `src/ionic.js`：按需注册 Ionic 组件的极简 Vue 包装（`IonModal` / `IonSearchbar` / `IonTextarea`）与 `setupIonic`，细节见 §7；
   - `src/core/`：`app-state.js`（响应式应用状态 / 设置 / 关联索引）、`reader.js`（章节加载、正文 computed、滚动锚点与已读进度）、`annotations.js`（划线 / 整组 / 笔记面板 / 撤销恢复）、`selection.js`（系统选区映射、原生菜单回调、底部工具条状态）、`tts.js`（Web Speech / 原生 TTS / 朗读条状态）、`navigation.js`（路由 + 页面栈）、`ui.js`（Toast + sheet 状态）、`highlight-colors.js`、`settings-actions.js`、`bookmarks.js`、`backup.js`、`cache.js`、`search.js`、`relation-popover.js`、`global-events.js`、`boot.js`。
-- **Ionic 使用范围**：`ion-app`；全部 9 个底部面板用 `IonModal`（sheet 模式：拖拽手柄、下滑关闭、遮罩、焦点管理、安全区；面板默认高度：设置 / 搜索 0.9、目录 / 笔记与划线 0.86、备份 0.84、笔记 / 书签 0.74、分类名称 / 划线操作 0.64；打开状态下切到另一面板时沿用当前已展示高度，避免底部留白）；搜索面板使用 `IonSearchbar`（`show-cancel-button="never"`、隐藏 WebKit 原生搜索清除按钮，打开时聚焦）；笔记面板使用 `IonTextarea`。其余按钮、纸感高亮、5 色点、纸页摘录、关联气泡、可点 Toast 保留现有 DOM/CSS 类与交互。
+- **Ionic 使用范围**：根节点 `<ion-app>` 保持普通标签（不注册为自定义元素，避免其移动端 `user-select:none` 影响正文选区）；全部 9 个底部面板用 `IonModal`（sheet 模式：拖拽手柄、下滑关闭、遮罩、焦点管理、安全区；面板默认高度：设置 / 搜索 0.9、目录 / 笔记与划线 0.86、备份 0.84、笔记 / 书签 0.74、分类名称 / 划线操作 0.64；打开状态下切到另一面板时沿用当前已展示高度，避免底部留白）；搜索面板使用 `IonSearchbar`（`show-cancel-button="never"`、隐藏 WebKit 原生搜索清除按钮，打开时聚焦）；笔记面板使用 `IonTextarea`。其余按钮、纸感高亮、5 色点、纸页摘录、关联气泡、可点 Toast 保留现有 DOM/CSS 类与交互。
 - **样式策略**：`style.css`（基础布局 + DSH 外观）与 `theme-ios.css`（iOS 主题）继续作为全局样式静态加载；Ionic 核心样式单独输出为 `vendor/ionic.css`；只在 `style.css` / `theme-ios.css` 增补 `ion-modal.sheet-modal` 的尺寸、固定定位、`--sheet-bp` 高度与 `ion-searchbar` / `ion-textarea` 适配规则（以 `ion-modal.sheet-modal` 限定面板内布局；旧 `.sheet` 外壳规则已在 §6 清理）；`host/dsh-base.css` 仅追加 `html[data-dsh-embed]` 限定的 IonModal 变量覆盖。Ionic modal 的 `--border-radius` 必须写单值（如 `22px`，不要写四值简写 `22px 22px 0 0`）：Ionic 的 sheet 圆角通过 `border-start-start-radius: var(--border-radius)` 单角逻辑属性应用，四值在 Chromium 中会被当作非法值丢弃导致顶部直角；单值由 Ionic 自动只圆上方两角。
 - **迁移中做的小修正**：窄屏（≤430px）隐藏书架顶栏「随身书房」副标题并给 `.shelf-head.shell` 加左右安全内边距，消除 390 宽横向溢出；正文仍走文档流滚动（未放进 `ion-content`），选区偏移 / 高亮 / TTS 滚动 / `viewAnchor` 逻辑保持原实现。
 - **保留的原生 / 命令式部分**：正文选区与高亮片段渲染（`v-html` + `lib/chapter-render.js` 纯函数）、关联气泡精确贴靠与滑动、可点 Toast 撤销、底部选区工具条手势宽限期、TTS 当前段高亮与滚动跟随、本地存储与备份合并逻辑（`lib/state.js` 不变）。
@@ -119,18 +120,29 @@
 
 ## 5. 当前状态与下一步
 
-- 已完成：划线交互（§1，`2026.12.22e`）、页面栈（§4，`2026.12.22f`）、Vite + Vue 3 + Ionic Vue 9 全量迁移（§2 / §3，`2026.12.22g`，未引入 Vant 4）、工程收尾（§6）。
+- 已完成：划线交互（§1，`2026.12.22e`）、页面栈（§4，`2026.12.22f`）、Vite + Vue 3 + Ionic 9 全量迁移（§2 / §3，`2026.12.22g`，未引入 Vant 4）、工程收尾（§6）、Ionic 按需瘦身（§7）。
 - 测试基线：
   - 单测 `node --test packages/reader-core/test/*.test.mjs`：72 项通过（含新增 `chapter-render.test.mjs` 4 项；未设置 `BOOKS_DIR` 时完整书稿测试跳过）；
-  - `sh scripts/precommit.sh`（构建 + sync-core + 四包契约/服务端/客户端/烟测 + 产物一致）通过；
+  - `sh scripts/precommit.sh`（构建 + sync-core + 四包契约/服务端/客户端/烟测 + 产物一致）通过；构建产物 `app.js` 约 396 KB / gzip 约 118 KB；
   - Playwright WebKit 回归已收录到 `e2e/`，`npm run e2e` 7 个脚本 225 项全部通过（明细见 §6）；
   - 真机：`2026.12.22g` 已构建、安装并启动到 iPad（见 `.notes/ios-device/README.md`）；真机手势、软键盘与长按系统选区菜单仍需按 `docs/manual-regression.md` 人工勾选；真实 DSH Desktop 的 `npm run e2e:host` 待有环境时运行。
-- 后续可选：Ionic 按需引入 PoC（绕开 `@ionic/vue` 全量入口，目标显著降低 `app.js` 体积并跑全量 e2e）；可访问性与交互润色。
+- 后续可选：可访问性与交互润色；继续清理未使用样式 / 资源或评估其他首屏优化。
 
 ## 6. 工程收尾：e2e 入仓、旧样式清理与构建警告（2026-12-22）
 
 - **e2e 入仓**：`e2e/` 收录 7 个 Playwright WebKit 脚本与 `run.py` / `run.sh`；`npm run e2e` 自动选空闲端口启动 `server.mjs`，`--content` / `BOOKS_DIR` 指定完整内容目录，`PYTHON` 指定带 Playwright 的解释器；也可用 `READER_E2E_BASE` 直接对已有预览运行单个脚本。断言计数 79 + 22 + 21 + 28 + 52 + 10 + 13 = 225（`test_ionic_extra.py` 在单关联数据下跳过 R4/R5/R6，多关联气泡专项在 `test_native_relation.py`）。用例只读写本地预览与 localStorage，不访问外网、不含敏感数据。
 - **手动回归清单**：新增 `docs/manual-regression.md`，列出 DSH Desktop 嵌入与 iPad / iPhone 真机核对项（面板圆角 / 手势、软键盘避让、原生选区菜单、原生 TTS、离线缓存、系统返回）；结果记录在工作区 `.notes/ios-device/README.md`。
 - **旧样式与代码清理**：删除 `style.css` / `theme-ios.css` / `host/dsh-base.css` 中旧 `.sheet-root` / `.sheet-backdrop` / `.sheet-grab` 及已被 `ion-modal.sheet-modal` 覆盖的旧 `.sheet` 绝对定位 / 宽屏居中规则，保留仍生效的面板内容排版与 `.sheet--*` 修饰类；打印隐藏规则改指向 `ion-modal.sheet-modal`；移除 `reader.js` 重复的 `scrollAnchor()` 调用与四处未使用导入（`annotations.js`、`navigation.js`、`reader.js`、`BookView.vue`）。清理前后对设置面板在 paper / night × 1180 / 390 的 computed style 对比零差异。
-- **构建警告**：`vite.config.js` 先输出到 `.vite-out/`（已忽略），再在 `closeBundle` 把 `app.js` 与 `vendor/ionic.css` 拷贝到固定位置并清理临时目录（watch 模式保留）；`inlineDynamicImports` 改为 `codeSplitting: false`。构建无警告，两次构建哈希一致，产物仍为 `app.js`（约 1.31 MB / gzip 约 295 KB）与 `vendor/ionic.css`（约 11 KB）。
+- **构建警告**：`vite.config.js` 先输出到 `.vite-out/`（已忽略），再在 `closeBundle` 把 `app.js` 与 `vendor/ionic.css` 拷贝到固定位置并清理临时目录（watch 模式保留）；`inlineDynamicImports` 改为 `codeSplitting: false`。构建无警告，两次构建哈希一致，当时产物为 `app.js`（约 1.31 MB / gzip 约 295 KB）与 `vendor/ionic.css`（约 11 KB）；§7 按需注册后 `app.js` 进一步降至约 396 KB / gzip 约 118 KB。
 - **Service Worker 预缓存清单保持不变**：`content.test.mjs` 与 `theme-host.test.mjs` 明确要求全部 `lib/*` 与 host 文件在列，`host-dsh-server` 也直接托管 `lib/host-bridge.js`，因此不删减 `SHELL_URLS`。
+
+## 7. Ionic 按需瘦身（2026-12-22）
+
+- **背景**：`@ionic/vue` 9.1.1 的入口 `dist/index.js` 在模块顶层静态引入全部 Ionic 组件的 `defineCustomElement`，Vite 打包时未使用组件无法被 tree-shake；`app.js` 为 1.31 MB / gzip 约 295 KB（244 个模块），其中大部分是未用到的按钮、列表、弹层等组件及其样式。
+- **方案**：
+  - 依赖从 `@ionic/vue` / `ionicons` / `vue-router` 改为直接依赖 `@ionic/core` 9.1.1（`ionicons` 仅保留为 `@ionic/core` 的传递依赖），重新生成 `package-lock.json`；
+  - 新增 `src/ionic.js`：`setupIonic({ mode: 'ios' })` 等价于原 `IonicVue.install`（`html` 加 `ion-ce`、调用 `@ionic/core/components` 的 `initialize`）；从 `@ionic/core/components/ion-modal.js` / `ion-searchbar.js` / `ion-textarea.js` 引入 `defineCustomElement`，用精简自 `@ionic/vue` 9.1.1（MIT）的 `defineContainer` / `defineOverlayContainer` 包装逻辑只注册 `IonModal`、`IonSearchbar`、`IonTextarea`，`props` / 事件 / `v-model` / overlay 事件转发与原包装一致；
+  - `main.js` 调用 `setupIonic`，`App.vue` 根节点保持普通标签 `<ion-app>`（不导入 `IonApp`：`ion-app` 自定义元素的 `html.plt-mobile ion-app { user-select:none }` 会导致 WebKit 下 `Selection.toString()` 为空、底部选区工具条不出现；保持普通标签后文档流布局不变），`SheetHost` / `SearchSheet` / `NoteSheet` 改从本地 `ionic.js` 导入。
+- **效果**：`app.js` 从 1.31 MB（gzip 约 295 KB，244 模块）降至约 396 KB（gzip 约 118 KB，100 模块），体积约 -70% / gzip 约 -60%；`vendor/ionic.css` 不变（10.82 KB / gzip 2.48 KB）。
+- **验证**：`npm ci` 按新 lockfile 全新安装成功；`precommit.sh` 全部通过（72 + 6 + 14 + 19 + 烟测）；`npm run e2e` 7 个脚本 225 项全部通过；设置 / 搜索面板在 paper / night × 1180 / 390 的 computed style 与全量版零差异；书架 / 阅读页 / 设置（1180、390）与搜索（390）7 组截图逐字节一致；两次构建哈希一致。
+- **维护约定**：后续需要新的 Ionic 组件（如 `IonToast` / `IonPopover`）时，在 `src/ionic.js` 中按同样方式引入其 `defineCustomElement` 与 `props` / `emits` / model 配置并加入 `defineContainer` / `defineOverlayContainer`，不要重新引入 `@ionic/vue` 全量入口；新组件的样式会随其 `defineCustomElement` 进入 bundle。更改 `ionic.js` 后必须跑全量 `npm run e2e`（尤其是移动端选区与面板手势）。

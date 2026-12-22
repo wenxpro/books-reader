@@ -1,12 +1,12 @@
 # @wenxpro/books-reader-core
 
-`books-reader` 的阅读器内核包（Vite 8 + Vue 3 + Ionic Vue 9 构建为固定文件 `app.js` / `vendor/ionic.css`）：阅读界面、iOS 主题单一来源、DSH 嵌入模式资源与内容清单构建工具。书稿格式规范见仓库根 [`docs/content-authoring.md`](../../docs/content-authoring.md)。
+`books-reader` 的阅读器内核包（Vite 8 + Vue 3 + Ionic 9 组件按需注册，构建为固定文件 `app.js` / `vendor/ionic.css`）：阅读界面、iOS 主题单一来源、DSH 嵌入模式资源与内容清单构建工具。书稿格式规范见仓库根 [`docs/content-authoring.md`](../../docs/content-authoring.md)。
 
 ## 包内文件
 
 ```text
 index.html               阅读器入口（vendor/ionic.css → style.css → host/dsh-base.css → theme-ios.css → host/dsh-final.css，head 同步加载 host/dsh-embed.js）
-src/                     Vue 3 + Ionic Vue 界面源码：main.js、App.vue、views/（书架 / 书页 / 阅读 / 404）、components/（IonModal 面板宿主 + 9 个 sheets、选区工具条、关联气泡、Toast）、core/（响应式状态、章节加载与滚动、划线笔记、选区、TTS、页面栈、备份 / 书签 / 搜索 / 缓存）
+src/                     Vue 3 + Ionic 9 界面源码：main.js、App.vue、ionic.js（按需注册 IonModal / IonSearchbar / IonTextarea 的 Vue 包装）、views/（书架 / 书页 / 阅读 / 404）、components/（IonModal 面板宿主 + 9 个 sheets、选区工具条、关联气泡、Toast）、core/（响应式状态、章节加载与滚动、划线笔记、选区、TTS、页面栈、备份 / 书签 / 搜索 / 缓存）
 app.js                   Vite 构建产物（单文件 ESM，固定文件名，随仓库提交；npm run build 生成）
 vendor/ionic.css         Vite 构建产物（Ionic 核心样式，随仓库提交）
 lib/                     纯逻辑模块：router（路由与页面栈策略）、state（localStorage / 备份兼容）、markdown、search、tts / tts-native、host-bridge、selection-bar（工具条状态 / 5 色色名 / 分类名）、annotation-list（列表合并 / 排序 / 计数）、selection-menu（原生选区菜单适配）、chapter-render（正文 / 关联渲染纯函数）
@@ -61,7 +61,7 @@ node tools/build-data.mjs --root <内容目录>
 
 阅读器还提供：书架页头全文搜索（按需加载 `search-index.json`）、原生选区 + 菜单划线 / 底部工具条 5 色纸感高亮（点已有高亮换色 / 写笔记 / 复制 / 删除撤销；白话模式不可用）、阅读设置页「笔记与划线」（当前书，按颜色筛选、跨段合并、跳段；分类名称可自定义；书架顶栏可查看全部书籍）、页面栈（书架 ← 书页 ← 正文；同层翻章 / 跳段替换当前记录，回到书架后系统返回不会退回文章）、备份 v2（`annotations`，兼容 v1 备份）。
 
-> 交互与构建演进记录见 [`docs/reader-next.md`](../../docs/reader-next.md)：划线交互、分类命名、页面栈与 Vite + Vue 3 + Ionic Vue 9 迁移均已实现（未引入 Vant 4）。修改 `src/` 后运行 `npm run build`（在包目录）或根目录 `npm run build:reader`，再运行 `npm test`。
+> 交互与构建演进记录见 [`docs/reader-next.md`](../../docs/reader-next.md)：划线交互、分类命名、页面栈与 Vite + Vue 3 + Ionic 9 迁移均已实现（Ionic 组件按需注册，未引入 Vant 4）。修改 `src/` 后运行 `npm run build`（在包目录）或根目录 `npm run build:reader`，再运行 `npm test`。
 
 ## 宿主模式与协议
 

@@ -8,7 +8,7 @@
 
 <script setup>
 import { computed, ref, watch } from 'vue';
-import { IonModal } from '@ionic/vue';
+import { IonModal } from '../ionic.js';
 import { sheet, markSheetDismissed, markSheetPresented } from '../core/ui.js';
 import TocSheet from './sheets/TocSheet.vue';
 import SettingsSheet from './sheets/SettingsSheet.vue';

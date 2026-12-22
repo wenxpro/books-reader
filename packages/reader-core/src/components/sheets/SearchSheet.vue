@@ -21,7 +21,7 @@
 
 <script setup>
 import { ref, computed, watch, onMounted, onBeforeUnmount, nextTick } from 'vue';
-import { IonSearchbar } from '@ionic/vue';
+import { IonSearchbar } from '../../ionic.js';
 import { app } from '../../core/app-state.js';
 import { sheet } from '../../core/ui.js';
 import { ensureSearchIndex } from '../../core/search.js';

@@ -22,7 +22,7 @@
 
 <script setup>
 import { ref, onMounted, nextTick, watch } from 'vue';
-import { IonTextarea } from '@ionic/vue';
+import { IonTextarea } from '../../ionic.js';
 import { noteEditor, pickNoteColor, saveNoteFromSheet, removeAnnotationAndRefresh } from '../../core/annotations.js';
 import { colorLabel } from '../../core/highlight-colors.js';
 import { sheet } from '../../core/ui.js';

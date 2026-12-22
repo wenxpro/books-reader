@@ -10,7 +10,7 @@ books-reader/
 ├── packages/
 │   ├── host-contract/                @wenxpro/books-reader-host-contract
 │   │   └── index.js                  契约 books-reader-host/1：路由、内容清单/白名单、嵌入协议、校验函数
-│   ├── reader-core/                  @wenxpro/books-reader-core（Vite 8 + Vue 3 + Ionic Vue 9）
+│   ├── reader-core/                  @wenxpro/books-reader-core（Vite 8 + Vue 3 + Ionic 9 组件按需注册）
 │   │   ├── src/                      Vue 视图 / 面板组件 / 响应式核心（main.js、App.vue、views/、components/、core/）
 │   │   ├── app.js / vendor/ionic.css Vite 构建产物（固定文件名，随仓库提交；npm run build:reader）
 │   │   ├── index.html / style.css / theme-ios.css / lib/ / vendor/
@@ -71,7 +71,7 @@ books-reader/
 - **备份与恢复 v2**：备份 JSON 在进度/书签之外包含 `annotations`（按 id 合并，同 id 取较新）；v1 旧备份仍可导入。
 - **DSH 多内容目录切换**：书架视口右下角「内容目录」按钮打开切换面板，列出当前目录、最近使用的目录（最多 5 个）、支持原生目录选择与手动输入路径；切换后通过 DSH 配置写入并自动重载阅读器。
 
-> 交互与构建演进记录见 [`docs/reader-next.md`](docs/reader-next.md)：划线交互、页面栈与 Vite + Vue 3 + Ionic Vue 9 迁移均已实现（未引入 Vant 4）。
+> 交互与构建演进记录见 [`docs/reader-next.md`](docs/reader-next.md)：划线交互、页面栈与 Vite + Vue 3 + Ionic 9 迁移均已实现（Ionic 组件按需注册，未引入 Vant 4）。
 
 ## 本地预览（独立 Web / 手机）
 

@@ -1,6 +1,6 @@
 # reader-core 端到端回归（Playwright WebKit）
 
-阅读器界面（Vite + Vue 3 + Ionic Vue）的浏览器端回归，全部通过真实渲染 DOM 与 localStorage 状态断言；不包含任何账号、密钥或外部服务数据。
+阅读器界面（Vite + Vue 3 + Ionic 9 按需组件）的浏览器端回归，全部通过真实渲染 DOM 与 localStorage 状态断言；不包含任何账号、密钥或外部服务数据。
 
 ## 前置
 
