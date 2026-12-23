@@ -41,19 +41,26 @@
 
     <template v-else>
       <div class="pub-toolbar">
-        <div class="segmented segmented--rates" role="group" aria-label="广场范围">
-          <button v-for="s in plazaScopes" :key="s.value" type="button" class="seg-btn" data-action="plaza-scope"
-                  :data-value="s.value" :aria-pressed="plazaScope === s.value ? 'true' : 'false'" @click="setPlazaScope(s.value)">{{ s.label }}</button>
+        <div class="pub-toolbar-row">
+          <div class="segmented pub-scope" role="group" aria-label="广场范围">
+            <button v-for="s in plazaScopes" :key="s.value" type="button" class="seg-btn" data-action="plaza-scope"
+                    :data-value="s.value" :aria-pressed="plazaScope === s.value ? 'true' : 'false'" @click="setPlazaScope(s.value)">{{ s.label }}</button>
+          </div>
+          <label class="pub-search">
+            <span class="search-box-icon"><AppIcon name="search" /></span>
+            <input class="plaza-query" id="plaza-query" type="search" placeholder="搜索笔记或摘录" aria-label="搜索公共笔记" v-model="query" autocomplete="off" />
+          </label>
         </div>
-        <select class="setting-select" id="plaza-book" aria-label="按书筛选" v-model="bookFilter">
-          <option value="">全部书籍</option>
-          <option v-for="b in bookOptions" :key="b.id" :value="b.id">{{ b.title }}</option>
-        </select>
-        <select class="setting-select" id="plaza-contributor" aria-label="按贡献者筛选" v-model="contributorFilter">
-          <option value="">全部贡献者</option>
-          <option v-for="c in contributorOptions" :key="c.id" :value="c.id">{{ c.name }}（{{ c.count }}）</option>
-        </select>
-        <input class="plaza-query" id="plaza-query" type="search" placeholder="搜索笔记或摘录" aria-label="搜索公共笔记" v-model="query" autocomplete="off" />
+        <div class="pub-toolbar-row pub-toolbar-row--selects">
+          <select class="pub-select" id="plaza-book" aria-label="按书筛选" v-model="bookFilter">
+            <option value="">全部书籍</option>
+            <option v-for="b in bookOptions" :key="b.id" :value="b.id">{{ b.title }}</option>
+          </select>
+          <select class="pub-select" id="plaza-contributor" aria-label="按贡献者筛选" v-model="contributorFilter">
+            <option value="">全部贡献者</option>
+            <option v-for="c in contributorOptions" :key="c.id" :value="c.id">{{ c.name }}（{{ c.count }}）</option>
+          </select>
+        </div>
       </div>
 
       <div v-if="plazaAll.length" class="ann-filters" role="group" aria-label="按颜色筛选公共笔记">

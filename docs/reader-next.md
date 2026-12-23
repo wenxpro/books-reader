@@ -124,7 +124,7 @@
 - 测试基线：
   - 单测 `node --test packages/reader-core/test/*.test.mjs`：全部通过（含 `chapter-render.test.mjs` 4 项；未设置 `BOOKS_DIR` 时完整书稿测试跳过 1 项）；
   - `sh scripts/precommit.sh`（构建 + sync-core + 四包契约/服务端/客户端/烟测 + 产物一致）通过；构建产物 `app.js` 约 396 KB / gzip 约 118 KB；
-  - Playwright WebKit 回归已收录到 `e2e/`，`npm run e2e` 8 个脚本 248 项全部通过（§6 历史 7 个 225 项；新增 `test_public_notes.py` 23 项，见 §9）；e2e 仅本地运行，不进 GitHub CI（`books-zh` 保持 gitee 单仓库、不镜像、不配拉取令牌，见 §8 收尾）；
+  - Playwright WebKit 回归已收录到 `e2e/`，`npm run e2e` 8 个脚本 252 项全部通过（§6 历史 7 个 225 项；新增 `test_public_notes.py` 27 项，见 §9）；e2e 仅本地运行，不进 GitHub CI（`books-zh` 保持 gitee 单仓库、不镜像、不配拉取令牌，见 §8 收尾）；
   - 宿主：真实 DSH Desktop 0.3.0-rc.4（隔离 profile + 当前四包 + `fixtures/hongloumeng-mini`）运行 `npm run e2e:host` 通过（§8）；
   - 真机：`0.2.0`（含 Ionic 按需瘦身）已用独立仓库 `books-zh` 全量内容构建安装到 iPad Air 5 并启动（见 `.notes/ios-device/README.md`）；2026-12-22 用 WDA/XCUITest 真实触摸脚本回归 21 项中 20 项通过（搜索/软键盘、长按系统选区菜单、划线与删除、朗读起停、旋转、按钮返回），边缘右滑系统返回、锁屏续播与飞行模式离线均已真机手测通过。
 - 后续可选：可访问性与交互润色；搜索索引按书拆分与排序（现为 18 MB 单文件全量加载）；继续清理未使用样式 / 资源或评估其他首屏优化。
@@ -167,5 +167,5 @@
 - **设置与加载**：`settings.publicNotes` 三档 `off / curated / all`（默认 `off`，随本地设置持久化）。`lib/fetch-gz.js` 增加 `fetchGzJson`（直接解压 `.gz`，无 `DecompressionStream` 时明确报错）；`src/core/public-notes.js` 按 `bookId@scope` 缓存清单与分包，正文进入阅读页或切换范围时按当前范围加载。
 - **正文公共层**：`chapter-render.js` 在既有优先级（跨书关联 `xref` > 我的 `user-hl`）之后叠加 `public-hl`：透明底 + 虚线 + 末段 `data-by` 署名角标（`::after`，不进入选中文本），同锚点多条合并为一条并显示 `名字 +N`，本地我的划线优先覆盖。点公共划线打开「公共笔记」面板（`sheet--public-note`），列署名 / 摘录 / 笔记 / 剧透折叠 / 抄入。
 - **抄入我的笔记**：本地动作，生成同锚点的普通本地划线（`note` 末尾固定追加 `— 署名（公共笔记）`，颜色沿用），已有本地划线时不覆盖；抄入书签写成本地书签。不回传、不计数。
-- **广场**：「笔记与划线」面板新增「我的 / 广场」tab（原有「我的」行为与文案不变）；广场默认「精选」，可切「全部投稿」，支持按书 / 贡献者 / 颜色 / 关键词筛选，卡片展示摘录 + 笔记 + 署名 + 位置，点击跳回正文对应段落；卡片上可直接抄入笔记或书签。
-- **测试与验证**：`test/public-notes.test.mjs`（归一化 / 分组 / 署名角标 / 抄入出处 / 广场筛选）、`chapter-render.test.mjs` 公共层渲染与优先级、`fetch-gz.test.mjs` 直接解压、契约与两个服务端白名单 / 404 测试；`e2e/test_public_notes.py` 23 项（路由注入公共包并屏蔽该上下文 SW）；`scripts/e2e-host.mjs` 增加嵌入宿主下的公共层 + 面板 + 抄入检查。不做社交后端（点赞 / 评论 / 关注 / 时间线）；app 内不做自动拉取远程更新，更新公共笔记需重新运行 `build-data --notes` 构建。
+- **广场**：「笔记与划线」面板新增「我的 / 广场」tab（原有「我的」行为与文案不变）；广场默认「精选」，可切「全部投稿」，支持按书 / 贡献者 / 颜色 / 关键词筛选，卡片展示摘录 + 笔记 + 署名 + 位置，点击跳回正文对应段落；卡片上可直接抄入笔记或书签。工具条统一控件语言：分段范围 + 带搜索图标的输入框 + 两个自定义下拉（`appearance:none` + 内置 chevron，两行布局，390/320 自动换行不溢出）；卡片与「抄入」按钮收进同一张 14px 圆角卡片容器，iOS 主题/夜间使用 `--ios-card-bg` 与 `--ios-fill` 令牌。
+- **测试与验证**：`test/public-notes.test.mjs`（归一化 / 分组 / 署名角标 / 抄入出处 / 广场筛选）、`chapter-render.test.mjs` 公共层渲染与优先级、`fetch-gz.test.mjs` 直接解压、契约与两个服务端白名单 / 404 测试；`e2e/test_public_notes.py` 27 项（路由注入公共包并屏蔽该上下文 SW；含广场工具条/卡片样式与 390 夜间布局断言）；`scripts/e2e-host.mjs` 增加嵌入宿主下的公共层 + 面板 + 抄入检查。不做社交后端（点赞 / 评论 / 关注 / 时间线）；app 内不做自动拉取远程更新，更新公共笔记需重新运行 `build-data --notes` 构建。

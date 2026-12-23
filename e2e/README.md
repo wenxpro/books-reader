@@ -40,9 +40,9 @@ npm run e2e -- --only test_page_stack.py
 | `test_ionic_extra.py` | 52 | 设置页与主题 / 字号 / 行距 / 语速 / 正文版本、书签、键盘翻章、书页版本切换 / 缓存整本、搜索、关联气泡、备份 v1/v2 导入、390 移动端布局 |
 | `test_tts.py` | 10 | 假 SpeechSynthesis：朗读条、语速菜单、暂停继续、上下段、停止、读完自动连播下一章并续播 |
 | `test_native_relation.py` | 13 | 多关联气泡分页 / 键盘 / 遮罩；原生 TTS 桩：队列提交、状态驱动朗读条、跨章自动跟页 |
-| `test_public_notes.py` | 23 | 公共笔记（books-notes）设置三档、正文虚线层与署名角标、同锚点合并与剧透折叠、公共面板、抄入我的笔记（保留出处行）、本地优先、广场「我的 / 广场」tab、精选 / 全部投稿、贡献者 / 颜色 / 关键词筛选、卡片跳转、抄入公共书签 |
+| `test_public_notes.py` | 27 | 公共笔记（books-notes）设置三档、正文虚线层与署名角标、同锚点合并与剧透折叠、公共面板、抄入我的笔记（保留出处行）、本地优先、广场「我的 / 广场」tab、精选 / 全部投稿、贡献者 / 颜色 / 关键词筛选、卡片跳转、抄入公共书签、广场工具条控件统一/卡片容器、390 夜间无溢出与深色令牌 |
 
-合计 248 项（79 + 22 + 21 + 28 + 52 + 10 + 13 + 23；`test_ionic_extra.py` 在单关联数据下会跳过 R4/R5/R6，多关联场景由 `test_native_relation.py` 覆盖）。
+合计 252 项（79 + 22 + 21 + 28 + 52 + 10 + 13 + 27；`test_ionic_extra.py` 在单关联数据下会跳过 R4/R5/R6，多关联场景由 `test_native_relation.py` 覆盖）。
 `test_public_notes.py` 用页面路由拦截注入公共笔记清单与 `.gz` 包（锚点对齐 `books-zh` 红楼梦·脂评汇本第一回），并屏蔽该上下文的 Service Worker，避免 WebKit 下 SW 接管后请求绕过 page.route；其他人跑全量时该用例不依赖内容目录里是否已有 `data/public-notes`。
 
 ## CI

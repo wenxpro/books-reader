@@ -195,6 +195,33 @@ with sync_playwright() as p:
     check("P4 全部投稿包含笔记与书签共 5 条", all_ids == ["pub-a1", "pub-a2", "pub-b1", "pub-b2", "pub-bm1"], all_ids)
     page.screenshot(path="/tmp/public-notes-plaza.png")
 
+    styles = page.evaluate("""() => {
+      const cs = (s) => { const el = document.querySelector(s); return el ? getComputedStyle(el) : null; };
+      const sel = cs('#plaza-book'); const sel2 = cs('#plaza-contributor');
+      const search = cs('.pub-search'); const query = cs('#plaza-query');
+      const item = cs('.pub-item'); const card = cs('.pub-item .pub-card'); const btn = cs('.pub-item .pub-copy-btn');
+      const tabs = cs('.ann-tabs'); const body = document.querySelector('.sheet--annotations .sheet-body');
+      return {
+        selAppearance: [sel.appearance, sel2.appearance],
+        selArrow: sel.backgroundImage.startsWith('url("data:image/svg+xml'),
+        selH: [sel.height, sel2.height], searchH: search.height,
+        queryBorder: query.borderTopWidth, searchRadius: search.borderRadius,
+        itemBg: item.backgroundColor, itemRadius: item.borderRadius,
+        cardBg: card.backgroundColor, cardShadow: card.boxShadow, btnAlign: btn.alignSelf,
+        tabsRadius: tabs.borderRadius, bodyOverflow: body.scrollWidth > body.clientWidth + 1,
+      };
+    }""")
+    check("P4b 广场工具条统一控件：自定义下拉、搜索框同高同圆角、tab 同款圆角",
+          styles["selAppearance"] == ["none", "none"] and styles["selArrow"]
+          and styles["searchH"] == styles["selH"][0] == styles["selH"][1] == "36px"
+          and styles["queryBorder"] == "0px" and styles["searchRadius"] == "10px"
+          and styles["tabsRadius"] == "9px" and styles["bodyOverflow"] is False, styles)
+    check("P4c 广场卡片与抄入按钮收在同一卡片容器",
+          styles["itemBg"] == "rgb(255, 255, 255)" and styles["itemRadius"] == "14px"
+          and styles["cardBg"] == "rgba(0, 0, 0, 0)" and styles["cardShadow"] == "none"
+          and styles["btnAlign"] == "flex-end",
+          {k: styles[k] for k in ("itemBg", "itemRadius", "cardBg", "cardShadow", "btnAlign")})
+
     page.locator("#plaza-contributor").select_option("bob")
     page.wait_for_timeout(250)
     bob_ids = page.evaluate("() => Array.from(document.querySelectorAll('.sheet--annotations .pub-card')).map(a => a.getAttribute('data-pub-id'))")
@@ -250,6 +277,58 @@ with sync_playwright() as p:
                    and not ("Failed to load resource" in e and "404" in e)]
     check("Z 无页面错误", not real_errors, real_errors)
     page.screenshot(path="/tmp/public-notes-final.png")
+
+    # 7) 390 夜间：广场工具条 / 卡片跟随深色令牌、无横向溢出
+    mctx = browser.new_context(viewport={"width": 390, "height": 844}, device_scale_factor=1, is_mobile=True, has_touch=True, service_workers="block")
+    mp = mctx.new_page()
+    merrors = []
+    mp.on("pageerror", lambda e: merrors.append("pageerror: " + str(e)))
+    mp.on("console", lambda m: merrors.append("console: " + m.text) if m.type == "error" else None)
+    mp.route(re.compile(r"/data/public-notes/"), handle_route)
+    mp.goto(BASE + "#/read/hongloumeng/huijiao/1")
+    mp.wait_for_selector(".chapter-body p[data-p]", timeout=15000)
+    mp.wait_for_timeout(400)
+    mp.locator('.text-btn[data-action="settings"]').first.click()
+    mp.wait_for_selector(".sheet--settings", timeout=5000)
+    mp.locator('.sheet--settings [data-action="set-public-notes"][data-value="curated"]').click()
+    mp.wait_for_timeout(150)
+    mp.locator('.sheet--settings [data-action="set-theme"][data-value="night"]').click()
+    mp.wait_for_timeout(150)
+    mp.locator('.sheet--settings [data-action="open-annotations"]').click()
+    mp.wait_for_selector(".sheet--annotations", timeout=5000)
+    mp.wait_for_timeout(200)
+    mp.locator('.sheet--annotations [data-action="annotations-tab"][data-tab="plaza"]').click()
+    mp.wait_for_selector(".sheet--annotations .pub-card", timeout=10000)
+    mp.wait_for_timeout(300)
+    mob = mp.evaluate("""() => {
+      const body = document.querySelector('.sheet--annotations .sheet-body');
+      const rect = (s) => { const el = document.querySelector(s); if (!el) return null; const r = el.getBoundingClientRect(); return [Math.round(r.left), Math.round(r.right), Math.round(r.height)]; };
+      const cs = (s) => getComputedStyle(document.querySelector(s));
+      const b = body.getBoundingClientRect();
+      return {
+        docOverflow: document.documentElement.scrollWidth > innerWidth + 1,
+        bodyOverflow: body.scrollWidth > body.clientWidth + 1,
+        book: rect('#plaza-book'), contributor: rect('#plaza-contributor'), toolbar: rect('.pub-toolbar'),
+        bodyLeft: Math.round(b.left), bodyRight: Math.round(b.right),
+        selAppearance: cs('#plaza-book').appearance,
+        itemBg: cs('.pub-item').backgroundColor, itemShadow: cs('.pub-item').boxShadow,
+        cardBg: cs('.pub-item .pub-card').backgroundColor,
+        iosTheme: document.documentElement.dataset.iosTheme,
+      };
+    }""")
+    mob_errors = [e for e in merrors if "favicon" not in e and "interactive-widget" not in e
+                  and not ("Failed to load resource" in e and "404" in e)]
+    check("P11 390 夜间广场无横向溢出且控件贴合面板",
+          mob["docOverflow"] is False and mob["bodyOverflow"] is False
+          and mob["book"][0] >= mob["bodyLeft"] and mob["contributor"][1] <= mob["bodyRight"] + 1
+          and mob["toolbar"][0] >= mob["bodyLeft"] and mob["toolbar"][1] <= mob["bodyRight"] + 1
+          and mob["selAppearance"] == "none" and not mob_errors, (mob, mob_errors))
+    check("P12 390 夜间广场卡片跟随深色令牌",
+          mob["iosTheme"] == "dark" and mob["itemBg"] == "rgb(28, 28, 30)" and mob["itemShadow"] == "none"
+          and mob["cardBg"] == "rgba(0, 0, 0, 0)", mob)
+    mp.screenshot(path="/tmp/public-notes-plaza-mobile.png")
+    mp.close()
+    mctx.close()
     browser.close()
 
 failed = [r for r in results if not r[1]]
