@@ -1,6 +1,6 @@
 {
   "name": "@wenxpro/books-reader-core",
-  "version": "0.3.1",
+  "version": "0.4.0",
   "description": "阅读器内核：Vue 3 + Ionic 9（按需组件）阅读界面、iOS 主题单一来源、DSH 嵌入模式适配与内容清单构建工具。",
   "license": "MIT",
   "type": "module",
@@ -35,7 +35,7 @@
   },
   "dependencies": {
     "@ionic/core": "9.1.1",
-    "@wenxpro/books-reader-host-contract": "0.3.1",
+    "@wenxpro/books-reader-host-contract": "0.4.0",
     "vue": "3.5.48"
   },
   "devDependencies": {

@@ -1,6 +1,6 @@
 {
   "name": "books-reader",
-  "version": "0.3.1",
+  "version": "0.4.0",
   "private": true,
   "description": "books-reader monorepo：阅读器内核、宿主契约与 DSH 服务端/客户端插件统一版本、测试与发布。",
   "license": "MIT",

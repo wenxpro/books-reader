@@ -1,6 +1,6 @@
 {
   "name": "@wenxpro/dsh-books-reader-client",
-  "version": "0.3.1",
+  "version": "0.4.0",
   "description": "Browser half of @wenxpro/dsh-books-reader: sidebar entry, main panel placeholder, persistent reader viewport with host postMessage protocol, and content folder selection/config page.",
   "license": "MIT",
   "type": "module",

@@ -48,7 +48,7 @@
   "manifestPath": "data/library.json",
   "theme": "reader-core",
   "themeSource": "theme-ios.css",
-  "reader": { "package": "@wenxpro/books-reader-core", "version": "0.2.0", "contract": "books-reader-host/1" },
+  "reader": { "package": "@wenxpro/books-reader-core", "version": "0.4.0", "contract": "books-reader-host/1" },
   "runtime": false
 }
 ```

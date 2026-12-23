@@ -178,15 +178,15 @@ DSH 只需安装服务端 + 客户端两个 tarball（服务端 `prepack` 自动
 ```sh
 cd ~/.dsh/profiles/desktop
 npm install --no-audit --no-fund \
-  <repo>/dist/wenxpro-dsh-books-reader-0.2.0.tgz \
-  <repo>/dist/wenxpro-dsh-books-reader-client-0.2.0.tgz
+  <repo>/dist/wenxpro-dsh-books-reader-<version>.tgz \
+  <repo>/dist/wenxpro-dsh-books-reader-client-<version>.tgz
 ```
 
-把 `<repo>` 替换为本仓库的本地路径（或 npm 发布后的版本号）。包名保持 `@wenxpro/dsh-books-reader` / `@wenxpro/dsh-books-reader-client`，profile `dsh.profile.bundles` 无需改动。`booksDir` 在 profile `cordis.patch.yml` 或「书房」面板/「插件 → 书房」中设置，指向任意内容目录根（`data/library.json` 或旧 `reader/data/library.json` 均可）。
+把 `<repo>` 替换为本仓库的本地路径、`<version>` 替换为当前版本（见根 `package.json`）。包名保持 `@wenxpro/dsh-books-reader` / `@wenxpro/dsh-books-reader-client`，profile `dsh.profile.bundles` 无需改动。`booksDir` 在 profile `cordis.patch.yml` 或「书房」面板/「插件 → 书房」中设置，指向任意内容目录根（`data/library.json` 或旧 `reader/data/library.json` 均可）。
 
 ## 真实宿主回归
 
-前置：Desktop DSH 以调试端口启动、profile 已安装 0.2.0 包，且 `books-reader.booksDir` 指向夹具 `fixtures/hongloumeng-mini`。
+前置：Desktop DSH 以调试端口启动、profile 已安装当前版本包，且 `books-reader.booksDir` 指向夹具 `fixtures/hongloumeng-mini`。
 
 ```sh
 open -na "DeepSeek Harness" --args --remote-debugging-port=9333

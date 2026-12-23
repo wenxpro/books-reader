@@ -1,7 +1,7 @@
 {
   "name": "books-zh-app",
   "private": true,
-  "version": "0.3.1",
+  "version": "0.4.0",
   "description": "books-zh 书房移动端壳（Capacitor + 原生 TTS）",
   "scripts": {
     "build:web": "node scripts/build-web.mjs",
